@@ -1,0 +1,131 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    background-color: #F8FAFC;
+    color: #0F172A;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+}
+
+/* Glassmorphism custom classes */
+.glass-card {
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(226, 232, 240, 0.8);
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.03), 0 2px 4px -1px rgba(0, 0, 0, 0.02);
+}
+
+.glass-card-hover {
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.glass-card-hover:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 25px -5px rgba(59, 130, 246, 0.08);
+  border-color: rgba(59, 130, 246, 0.3);
+}
+
+/* Scrollbar Customization */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #F8FAFC;
+}
+::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+  border-radius: 10px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #3B82F6;
+}
+
+/* Pulse animation for AI query loading */
+@keyframes pulseGlow {
+  0%, 100% {
+    opacity: 0.6;
+    box-shadow: 0 0 15px rgba(139, 92, 246, 0.4);
+  }
+  50% {
+    opacity: 1;
+    box-shadow: 0 0 25px rgba(139, 92, 246, 0.8);
+  }
+}
+
+.ai-pulse {
+  animation: pulseGlow 2s infinite ease-in-out;
+}
+
+/* --- LIGHT THEME OVERRIDES --- */
+
+/* Force headers and text-white elements to slate-900 */
+h1, h2, h3, h4, th, .text-white {
+  color: #0F172A !important;
+}
+
+/* Ensure selected buttons, gradients, status indicators, and blue bubbles stay white */
+/* Ensure selected blue containers, user bubbles, avatar gradients, and primary text stay white */
+.bg-blue-600,
+.bg-blue-600 *,
+.bg-gradient-to-tr,
+.bg-gradient-to-tr *,
+.text-white-keep {
+  color: #FFFFFF !important;
+}
+
+/* Force dark grey badge classes to resolve to light slate backgrounds in light theme */
+.bg-gray-800 {
+  background-color: #F1F5F9 !important; /* Slate 100 */
+}
+
+/* Adjust secondary text colors to look great on white card background */
+.text-gray-400 {
+  color: #475569 !important; /* Slate 600 */
+}
+.text-gray-500 {
+  color: #64748B !important; /* Slate 500 */
+}
+.text-gray-300 {
+  color: #1E293B !important; /* Slate 800 */
+}
+.text-gray-200, .text-gray-100 {
+  color: #0F172A !important; /* Slate 900 */
+}
+
+/* Table body rows hover */
+tbody tr:hover {
+  background-color: rgba(59, 130, 246, 0.03) !important;
+}
+
+/* Force CSS mapping for Tailwind layout utility colors to bypass cache */
+.bg-darkBg {
+  background-color: #F8FAFC !important;
+}
+.bg-darkCard {
+  background-color: #FFFFFF !important;
+}
+.border-darkBorder, 
+.border-r-darkBorder, 
+.border-b-darkBorder,
+.border-darkBorder\/50 {
+  border-color: #E2E8F0 !important;
+}
+
+/* Sidebar hover and active status overrides */
+.hover\:bg-gray-800\/40:hover {
+  background-color: #F1F5F9 !important; /* Light slate hover background */
+}
+.text-blue-400 {
+  color: #2563EB !important; /* Visible blue text for active links */
+}
+
+/* Chip hover state override */
+.hover\:text-white:hover {
+  color: #2563EB !important;
+  background-color: rgba(59, 130, 246, 0.08) !important;
+}
