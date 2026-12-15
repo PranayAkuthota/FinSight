@@ -1,119 +1,86 @@
-# FinSight AI – LLM-Powered Financial Insights & Anomaly Detection Platform
+# FinSight AI — Financial Insights & Anomaly Detection Platform
 
-FinSight AI is a full-stack, interview-ready financial analysis dashboard. It allows users to upload financial CSV statements, perform Retrieval-Augmented Generation (RAG) and semantic searches using FAISS + LangChain, and detect anomalous transactions using an unsupervised Isolation Forest model.
-
-## 🏗️ Architecture
-
-```
-                      +-------------------+
-                      |   React Frontend  |
-                      |   (Vite + CSS)    |
-                      +---------+---------+
-                                | REST API
-                                v
-                      +---------+---------+
-                      |  FastAPI Backend  |
-                      +----+---------+----+
-                           |         |
-         +-----------------+         +-----------------+
-         | SQL Queries               | Vector Embeddings
-         v                           v
-+--------+---------+       +---------+---------+       +-------------------+
-|    PostgreSQL    |       |    FAISS CPU      |       |  Isolation Forest |
-| (Structured DB)  |       |  (Semantic Index) |       | (Anomaly Detection)|
-+------------------+       +---------+---------+       +-------------------+
-                                     |
-                                     | RAG Prompt Context
-                                     v
-                           +---------+---------+
-                           |  LLM (OpenAI/     |
-                           |  Gemini API)      |
-                           +-------------------+
-```
-
-1. **Structured Store (PostgreSQL)**: Holds database records of financial transactions.
-2. **Semantic Vector Store (FAISS)**: Index generated using local `all-MiniLM-L6-v2` embeddings for sub-second text matching.
-3. **LLM Engine (LangChain + OpenAI-compatible)**: Answers questions based strictly on the retrieved context from FAISS.
-4. **Anomaly Engine (Isolation Forest)**: Trains unsupervised on transaction amount, daily transaction frequency, and metadata features to compute anomaly scores.
+FinSight AI is a full-stack financial transaction analysis dashboard built with FastAPI, SQLAlchemy (PostgreSQL with automatic local SQLite fallback), scikit-learn (`IsolationForest`), FAISS + LangChain RAG (with a deterministic local query fallback when no LLM API key is configured), and React (Vite + Tailwind CSS + Recharts).
 
 ---
 
-## 🚀 Getting Started
+## Architecture
 
-### Prerequisites
-- Docker & Docker Compose
-- *Optional*: OpenAI or Gemini API Key (a mock LLM client will take over if no key is supplied)
-
-### Running with Docker Compose
-
-1. Clone or navigate to the project directory:
-   ```bash
-   cd FinSight
-   ```
-2. Create or copy the `.env` file (configured to mock the LLM by default if `OPENAI_API_KEY` is left blank):
-   ```bash
-   cp .env.example .env
-   ```
-3. Run the complete pipeline:
-   ```bash
-   docker compose up --build
-   ```
-4. Access the web interface at **[http://localhost:3000](http://localhost:3000)**.
-5. The backend API documentation is available at **[http://localhost:8000/docs](http://localhost:8000/docs)**.
-
-*Note: On the first boot, the system will automatically seed the database with **1,000 realistic transactions** representing rent, groceries, restaurants, subscriptions, salary, travel, and pre-seeded anomalies. This allows you to demo the application immediately.*
+- **Structured Store (PostgreSQL / SQLite fallback):** Stores financial transactions and anomaly flags via SQLAlchemy (`backend/database/connection.py`). If PostgreSQL at `DATABASE_URL` is unreachable on startup, it falls back cleanly to a project-root `finsight.db` SQLite database (`sqlite:///<repo>/finsight.db`).
+- **Anomaly Engine (`backend/services/anomaly_service.py`):** Trains a scikit-learn `IsolationForest` (`contamination=0.02`, minimum 15 transactions) on amount, daily spend, daily transaction frequency, and encoded merchant/category features.
+- **Semantic Vector Store (`backend/services/rag_service.py`):** Builds a local FAISS index (`backend/faiss_index_store/`) using `sentence-transformers` (`all-MiniLM-L6-v2`) when installed, `OpenAIEmbeddings` when configured with `EMBEDDING_MODEL=openai`, or a dummy vector fallback if `sentence-transformers` is absent.
+- **Query / Chat Engine (`POST /api/chat`):** Queries LangChain + OpenAI-compatible chat models when `OPENAI_API_KEY` is configured; otherwise falls back to `execute_mock_llm` (rule-based SQL/Python aggregations for common questions and retrieved context snippets).
 
 ---
 
-## 📂 Folder Structure
+## Setup & Running Locally
 
+### Option 1: Docker Compose (PostgreSQL + Backend + Frontend)
+```bash
+cp .env.example .env
+# Optional: set OPENAI_API_KEY in .env for live LLM answers
+docker compose up --build
 ```
-FinSight/
-├── backend/
-│   ├── api/
-│   │   └── endpoints.py         # FastAPI endpoints (upload, chat, analytics)
-│   ├── database/
-│   │   └── connection.py        # SQLAlchemy engine and session initialization
-│   ├── models/
-│   │   └── transaction.py       # SQL database model
-│   ├── schemas/
-│   │   └── transaction.py       # Pydantic schemas for verification
-│   ├── services/
-│   │   ├── anomaly_service.py   # Isolation Forest model training and inference
-│   │   └── rag_service.py       # FAISS indexer and LangChain RAG pipeline
-│   ├── utils/
-│   │   └── data_generator.py    # Seeding module for generating 1,000 transactions
-│   ├── main.py                  # App initialization, CORS, seeding logic
-│   ├── requirements.txt         # Backend Python dependencies
-│   └── Dockerfile               # Backend Docker instructions
-├── frontend/
-│   ├── src/
-│   │   ├── components/          # Reusable dashboard pages & charts
-│   │   │   ├── Sidebar.jsx
-│   │   │   ├── OverviewDashboard.jsx
-│   │   │   ├── UploadCSV.jsx
-│   │   │   ├── AskAI.jsx
-│   │   │   ├── Analytics.jsx
-│   │   │   └── AnomaliesList.jsx
-│   │   ├── App.jsx              # App layout, navigation, and API orchestration
-│   │   ├── index.css            # Tailwind directives and customized styling
-│   │   └── main.jsx             # React mounting entry point
-│   ├── vite.config.js           # Proxy configuration
-│   ├── tailwind.config.js
-│   ├── postcss.config.js
-│   ├── index.html
-│   └── Dockerfile               # Frontend Docker instructions
-├── docker-compose.yml
-└── README.md
+- Frontend: `http://localhost:3000`
+- Backend API Docs: `http://localhost:8000/docs`
+
+### Option 2: Local Dev Without Docker (SQLite Fallback)
+```bash
+# Backend
+cd backend
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn main:app --reload --port 8000
+
+# Frontend (new terminal)
+cd frontend
+npm ci
+npm run dev
+```
+
+On first startup when the `transactions` table is empty, `backend/main.py` seeds 1,000 synthetic transactions (`backend/utils/data_generator.py`), trains the `IsolationForest` model, and builds the local FAISS index.
+
+### Environment Variables
+See [.env.example](./.env.example):
+- `DATABASE_URL` — PostgreSQL connection string (falls back to `finsight.db` at the repo root if unreachable)
+- `OPENAI_API_KEY`, `OPENAI_API_BASE`, `MODEL_NAME`, `EMBEDDING_MODEL` — Optional LLM/embeddings configuration
+- `CORS_ORIGINS` — Comma-separated allowed origins (defaults to `http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173`; wildcard `*` disables `allow_credentials`)
+
+---
+
+## Running Tests & Frontend Checks
+
+### Backend Tests (`pytest`)
+```bash
+cd backend
+pip install -r requirements-test.txt
+pytest -v
+```
+`backend/tests/` uses an isolated temporary SQLite database and mocks/isolates FAISS/LLM network calls so tests run deterministically without PostgreSQL, external API keys, or downloading HuggingFace weights.
+
+### Frontend Lint & Build
+```bash
+cd frontend
+npm ci
+npm run lint
+npm run build
 ```
 
 ---
 
-## 🛠️ API Endpoints
+## API Endpoints
 
-- **`GET /api/health`**: Verifies Postgres connection, FAISS status, and LLM configuration.
-- **`GET /api/transactions`**: Returns paginated transactions list.
-- **`POST /api/upload`**: Uploads CSV file, extracts data, commits to SQL database, updates FAISS embeddings, and retrains Isolation Forest.
-- **`POST /api/chat`**: Queries RAG service with user prompt. Returns the response, sources, and a confidence score.
-- **`GET /api/anomalies`**: Fetches transactions flagged as anomalous by the Isolation Forest.
-- **`GET /api/analytics`**: Computes aggregated spending details, merchant trends, and monthly cash flow.
+- `GET /api/health` — Checks database connectivity (`SELECT 1`, compatible with both PostgreSQL and SQLite), FAISS index status, and LLM configuration.
+- `GET /api/transactions` — Paginated transactions (`page >= 1`, `1 <= page_size <= 100`) with optional `category` and `merchant` filters.
+- `POST /api/upload` — Validates `.csv` uploads (max 5 MB, required columns, finite numbers, valid dates), deduplicates both intra-CSV and existing DB `transaction_id`s, persists new rows, and retrains anomaly detection + FAISS indexing.
+- `POST /api/chat` — Answers questions via RAG (`ChatOpenAI` if configured, or `execute_mock_llm` fallback).
+- `GET /api/anomalies` — Returns transactions flagged by `IsolationForest` ordered by `anomaly_score` descending.
+- `GET /api/analytics` — Returns KPIs, monthly cash-flow trends, category distribution, and top 5 merchants.
+
+---
+
+## Known Limitations
+- **Local Fallback Modes:** Without `OPENAI_API_KEY`, `/api/chat` uses `execute_mock_llm` (keyword/SQL aggregations) rather than generative reasoning; without `sentence-transformers` installed (e.g., lightweight CI environment), embeddings fall back to fixed dummy vectors.
+- **Unauthenticated Endpoints:** FinSight currently does not enforce user authentication; add auth middleware before exposing it publicly.
+- **Small Datasets:** `IsolationForest` requires at least 15 transactions in the database before flagging anomalies.
