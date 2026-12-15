@@ -1,5 +1,6 @@
 import os
 import shutil
+from pathlib import Path
 import numpy as np
 from typing import List, Dict, Any, Tuple
 from sqlalchemy.orm import Session
@@ -21,7 +22,7 @@ try:
 except ImportError:
     HAVE_HF = False
 
-FAISS_INDEX_PATH = "faiss_index_store"
+FAISS_INDEX_PATH = str(Path(__file__).resolve().parents[1] / "faiss_index_store")
 
 # Helper function to get embeddings model
 def get_embeddings_model():

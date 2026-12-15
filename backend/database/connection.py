@@ -1,28 +1,52 @@
 import os
-from sqlalchemy import create_engine
+from pathlib import Path
+from typing import Optional, Tuple
+from sqlalchemy import create_engine, text
+from sqlalchemy.engine import Engine
 from sqlalchemy.orm import declarative_base, sessionmaker
 
-DATABASE_URL = os.getenv("DATABASE_URL", "postgresql://postgres:postgrespassword@localhost:5432/finsight")
+# Resolve project root reliably regardless of the current working directory
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_SQLITE_URL = f"sqlite:///{PROJECT_ROOT / 'finsight.db'}"
 
-# Try to connect to PostgreSQL, fall back to SQLite if it fails to ensure the app is 100% runnable out of the box
-try:
-    if "postgresql" in DATABASE_URL:
-        # Create engine with a short timeout so fallback happens quickly
-        engine = create_engine(DATABASE_URL, connect_args={"connect_timeout": 3})
-        # Test the connection
-        with engine.connect() as conn:
-            pass
-    else:
-        engine = create_engine(DATABASE_URL)
-except Exception as e:
-    print(f"\n[Database Warning] Failed to connect to PostgreSQL at {DATABASE_URL}. Error: {str(e)}")
-    print("[Database Fallback] Starting local SQLite database (finsight.db) in root directory for seamless offline running.\n")
-    DATABASE_URL = "sqlite:///../finsight.db"
-    # SQLite requires check_same_thread=False for FastAPI multithreaded requests
-    engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False})
 
+def is_sqlite_url(url: str) -> bool:
+    return url.startswith("sqlite:")
+
+
+def build_engine(database_url: Optional[str] = None) -> Tuple[Engine, str]:
+    """
+    Create a SQLAlchemy engine using DATABASE_URL (PostgreSQL or SQLite).
+    Falls back to a project-root SQLite database when PostgreSQL is unreachable.
+    """
+    configured_url = database_url or os.getenv(
+        "DATABASE_URL",
+        "postgresql://postgres:postgrespassword@localhost:5432/finsight",
+    )
+
+    if "postgresql" in configured_url:
+        try:
+            pg_engine = create_engine(configured_url, connect_args={"connect_timeout": 3})
+            with pg_engine.connect() as conn:
+                conn.execute(text("SELECT 1"))
+            return pg_engine, configured_url
+        except Exception as exc:
+            print(f"\n[Database Warning] Failed to connect to PostgreSQL at {configured_url}. Error: {exc}")
+            print(f"[Database Fallback] Using local SQLite database at {DEFAULT_SQLITE_URL}\n")
+            sqlite_engine = create_engine(
+                DEFAULT_SQLITE_URL,
+                connect_args={"check_same_thread": False},
+            )
+            return sqlite_engine, DEFAULT_SQLITE_URL
+
+    connect_args = {"check_same_thread": False} if is_sqlite_url(configured_url) else {}
+    return create_engine(configured_url, connect_args=connect_args), configured_url
+
+
+engine, DATABASE_URL = build_engine()
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
+
 
 def get_db():
     db = SessionLocal()
@@ -31,6 +55,7 @@ def get_db():
     finally:
         db.close()
 
-def init_db():
-    # Automatically create tables if they do not exist
-    Base.metadata.create_all(bind=engine)
+
+def init_db(target_engine: Optional[Engine] = None):
+    """Automatically create database tables if they do not exist."""
+    Base.metadata.create_all(bind=target_engine or engine)
