@@ -4,6 +4,7 @@ import { api, getApiError, setUnauthorizedHandler, TOKEN_KEY, USER_KEY } from '.
 import { formatCurrency, getInitials } from './utils/format';
 
 import AuthScreen from './components/AuthScreen';
+import LandingPage from './components/LandingPage';
 import Sidebar from './components/Sidebar';
 import OverviewDashboard from './components/OverviewDashboard';
 import Transactions from './components/Transactions';
@@ -36,6 +37,8 @@ export default function App() {
   });
 
   const [activeTab, setActiveTab] = useState('dashboard');
+  const [unauthView, setUnauthView] = useState('landing'); // 'landing' | 'login' | 'register'
+  const [demoLoading, setDemoLoading] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [alertsOpen, setAlertsOpen] = useState(false);
 
@@ -172,16 +175,64 @@ export default function App() {
     triggerToast(`Signed in as ${authData.user.full_name}`);
   };
 
+  const handleDemoLogin = async () => {
+    setDemoLoading(true);
+    try {
+      const res = await api.post('/api/auth/demo');
+      handleAuthSuccess(res.data);
+    } catch (err) {
+      triggerToast(getApiError(err, 'Unable to open demo workspace.'), 'error');
+    } finally {
+      setDemoLoading(false);
+    }
+  };
+
   const pendingAnomalies = anomalies.filter((a) => (a.anomaly_status || 'pending') === 'pending');
 
+  const toastBanner = toast && (
+    <div className="fixed bottom-5 right-5 z-50 animate-fadeIn">
+      <div
+        className={`px-3.5 py-2.5 rounded-lg border text-[12px] font-medium shadow-lg flex items-center gap-2 ${
+          toast.type === 'error'
+            ? 'bg-rose-600 text-white border-rose-500'
+            : 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950 border-zinc-800 dark:border-zinc-200'
+        }`}
+      >
+        <span className={`w-1.5 h-1.5 rounded-full ${toast.type === 'error' ? 'bg-rose-200' : 'bg-emerald-400'}`} />
+        {toast.message}
+      </div>
+    </div>
+  );
+
   if (!token || !user) {
+    if (unauthView === 'landing') {
+      return (
+        <>
+          {toastBanner}
+          <LandingPage
+            health={health}
+            darkMode={darkMode}
+            onToggleTheme={() => setDarkMode((d) => !d)}
+            onOpenAuth={(mode) => setUnauthView(mode)}
+            onDemoLogin={handleDemoLogin}
+            demoLoading={demoLoading}
+          />
+        </>
+      );
+    }
     return (
-      <AuthScreen
-        onAuthSuccess={handleAuthSuccess}
-        health={health}
-        darkMode={darkMode}
-        onToggleTheme={() => setDarkMode((d) => !d)}
-      />
+      <>
+        {toastBanner}
+        <AuthScreen
+          key={unauthView}
+          initialMode={unauthView}
+          onBack={() => setUnauthView('landing')}
+          onAuthSuccess={handleAuthSuccess}
+          health={health}
+          darkMode={darkMode}
+          onToggleTheme={() => setDarkMode((d) => !d)}
+        />
+      </>
     );
   }
 

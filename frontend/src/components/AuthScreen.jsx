@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
-import { ArrowRight, Loader2, Moon, Sun, Play } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Loader2, Moon, Sun, Play } from 'lucide-react';
 import { api, getApiError } from '../api/client';
 import { BrandMark } from './BrandMark';
 
 const PREVIEW_BARS = [42, 58, 48, 71, 64, 82, 74, 89, 77, 94];
 
-export default function AuthScreen({ onAuthSuccess, health, darkMode, onToggleTheme }) {
-  const [mode, setMode] = useState('login');
+export default function AuthScreen({ onAuthSuccess, health, darkMode, onToggleTheme, initialMode = 'login', onBack }) {
+  const [mode, setMode] = useState(initialMode);
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -48,9 +48,20 @@ export default function AuthScreen({ onAuthSuccess, health, darkMode, onToggleTh
       {/* Left: Auth Form */}
       <div className="lg:col-span-6 flex flex-col justify-between p-6 sm:p-10 lg:p-14">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <BrandMark className="w-7 h-7" />
-            <span className="font-semibold text-[15px] tracking-tight">FinSight</span>
+          <div className="flex items-center gap-3">
+            {onBack && (
+              <button
+                onClick={onBack}
+                className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
+                aria-label="Back to home"
+              >
+                <ArrowLeft size={16} />
+              </button>
+            )}
+            <button onClick={onBack} className="flex items-center gap-2.5">
+              <BrandMark className="w-7 h-7" />
+              <span className="font-semibold text-[15px] tracking-tight">FinSight</span>
+            </button>
           </div>
           <button
             onClick={onToggleTheme}
