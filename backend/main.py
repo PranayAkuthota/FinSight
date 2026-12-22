@@ -1,4 +1,5 @@
 from contextlib import asynccontextmanager
+import threading
 import time
 
 from dotenv import load_dotenv
@@ -16,22 +17,27 @@ from services.rag_service import index_transactions
 from utils.data_generator import seed_database_if_empty
 
 
-def run_startup_tasks():
-    print("Initializing FinSight AI v2 database and ML engines...")
-    if is_using_default_jwt_secret():
-        print("[Security Notice] Using default dev JWT_SECRET_KEY. Set JWT_SECRET_KEY in production!")
-    init_db()
-
+def _seed_and_index_background():
     db = SessionLocal()
     try:
         demo_user = seed_database_if_empty(db)
         retrain_anomaly_detector(db, user_id=demo_user.id)
         index_transactions(db, user_id=demo_user.id)
+        print("Background seeding & FAISS indexing complete.")
     except Exception as exc:
         print(f"Error during startup seeding/indexing: {exc}")
     finally:
         db.close()
-    print("Startup sequence complete. FinSight AI backend is online.")
+
+
+def run_startup_tasks():
+    print("Initializing FinSight AI v2 database...")
+    if is_using_default_jwt_secret():
+        print("[Security Notice] Using default dev JWT_SECRET_KEY. Set JWT_SECRET_KEY in production!")
+    init_db()
+    # Seed & index on a daemon thread so uvicorn binds $PORT immediately on low-CPU hosts
+    threading.Thread(target=_seed_and_index_background, daemon=True).start()
+    print("Startup complete. FinSight AI backend is accepting requests.")
 
 
 @asynccontextmanager

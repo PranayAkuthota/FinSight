@@ -92,7 +92,8 @@ def get_embeddings_model():
             openai_api_key=get_openai_api_key(),
             openai_api_base=get_openai_api_base(),
         )
-    if HAVE_HF:
+    # Only load heavy PyTorch sentence-transformers when explicitly opted in
+    if embedding_type == "huggingface" and HAVE_HF:
         try:
             return HuggingFaceEmbeddings(model_name="all-MiniLM-L6-v2")
         except Exception:

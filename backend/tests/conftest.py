@@ -38,10 +38,13 @@ def db_session(tmp_path):
 
 @pytest.fixture()
 def client(db_session, tmp_path, monkeypatch):
+    import main as main_module
+
     monkeypatch.setattr(rag_service, "FAISS_INDEX_PATH", str(tmp_path / "faiss_index_store"))
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     monkeypatch.setattr(endpoints_api, "_reindex_user_in_background", lambda user_id: None)
     monkeypatch.setattr(auth_api, "_ensure_demo_ml_ready", lambda user_id: None)
+    monkeypatch.setattr(main_module, "_seed_and_index_background", lambda: None)
 
     def override_get_db():
         try:

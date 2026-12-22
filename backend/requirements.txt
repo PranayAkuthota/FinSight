@@ -11,4 +11,6 @@ langchain-openai>=0.0.8
 python-dotenv>=1.0.1
 python-multipart>=0.0.9
 pydantic>=2.6.4
-sentence-transformers>=2.5.1
+# Optional heavy dependency (pulls PyTorch; exceeds 512 MB RAM on free-tier hosts like Render):
+# Install manually only if running with >= 2 GB RAM and EMBEDDING_MODEL=huggingface
+# sentence-transformers>=2.5.1
