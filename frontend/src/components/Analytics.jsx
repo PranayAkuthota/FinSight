@@ -1,242 +1,224 @@
-import React, { useState } from 'react';
-import { 
-  BarChart, 
-  Bar, 
-  XAxis, 
-  YAxis, 
-  CartesianGrid, 
-  Tooltip, 
+import React from 'react';
+import {
   ResponsiveContainer,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
   PieChart,
   Pie,
   Cell,
-  Legend
+  Legend,
 } from 'recharts';
-import { Filter, Search, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Repeat } from 'lucide-react';
+import { CHART_COLORS, formatCompactCurrency, formatCurrency, formatMonthLabel } from '../utils/format';
 
-const COLORS = ['#3B82F6', '#8B5CF6', '#10B981', '#F59E0B', '#EF4444', '#EC4899', '#06B6D4'];
-
-export default function Analytics({ data, transactions, page, setPage, filterCategory, setFilterCategory, filterMerchant, setFilterMerchant }) {
-  const [searchTerm, setSearchTerm] = useState('');
-  
-  const monthlyData = data?.monthly_spending || [];
+export default function Analytics({ data, timeframe, setTimeframe }) {
+  const monthlyData = (data?.monthly_spending || []).map((item) => ({
+    ...item,
+    label: formatMonthLabel(item.month),
+  }));
   const categoryData = data?.category_distribution || [];
   const merchantData = data?.top_merchants || [];
+  const recurring = data?.detected_recurring || [];
 
-  // Filter transactions locally based on search term
-  const filteredTransactions = transactions?.filter(tx => {
-    const term = searchTerm.toLowerCase();
-    return (
-      tx.merchant.toLowerCase().includes(term) ||
-      tx.category.toLowerCase().includes(term) ||
-      (tx.description && tx.description.toLowerCase().includes(term))
-    );
-  }) || [];
-
-  // Extract unique categories and merchants for the dropdown filter options from transaction history
-  // Typically we should let users select from a list. Let's make static filter codes based on our standard seeder categories
-  const categoriesList = ["Salary", "Rent", "Groceries", "Restaurants", "Utilities", "Subscriptions", "Medical", "Travel", "Shopping"];
+  const maxMerchant = merchantData.length > 0 ? Math.max(...merchantData.map((m) => m.amount)) : 0;
 
   return (
-    <div className="space-y-8 animate-fadeIn">
-      <div>
-        <h2 className="text-3xl font-extrabold tracking-tight text-white">Advanced Analytics & Ledger</h2>
-        <p className="text-gray-400 mt-1">Detailed spending breakouts, cash flow trends, and complete ledger index search.</p>
+    <div className="space-y-6 animate-fadeIn">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <h2 className="text-2xl sm:text-3xl font-display font-extrabold text-slate-900 dark:text-white">
+            Analytics & Recurring Intel
+          </h2>
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+            Deep spending attribution, merchant concentration, and cadence-based subscription discovery.
+          </p>
+        </div>
+
+        <div className="inline-flex items-center p-1 rounded-xl bg-slate-200/70 dark:bg-slate-800/80 self-start">
+          {[
+            { id: '3m', label: '3M' },
+            { id: '6m', label: '6M' },
+            { id: '12m', label: '12M' },
+            { id: 'all', label: 'All' },
+          ].map((opt) => (
+            <button
+              key={opt.id}
+              onClick={() => setTimeframe(opt.id)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                timeframe === opt.id
+                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
+                  : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
       </div>
 
-      {/* Advanced Charts Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-        
-        {/* Category Breakdown Card */}
-        <div className="glass-card p-6 rounded-2xl flex flex-col h-96">
-          <h4 className="text-lg font-semibold text-white mb-6">Spending by Category</h4>
-          <div className="flex-1 min-h-0 relative">
+      {/* Charts grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="surface-card p-6 lg:col-span-2 h-[360px] flex flex-col">
+          <h3 className="font-display font-bold text-base text-slate-900 dark:text-white mb-4">
+            Monthly Inflow vs Outflow
+          </h3>
+          <div className="flex-1 min-h-0">
+            {monthlyData.length > 0 ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={monthlyData} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="currentColor" className="text-slate-200 dark:text-slate-800" />
+                  <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#94A3B8' }} axisLine={false} tickLine={false} />
+                  <YAxis
+                    tickFormatter={formatCompactCurrency}
+                    tick={{ fontSize: 11, fill: '#94A3B8' }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <Tooltip
+                    formatter={(value) => formatCurrency(value)}
+                    contentStyle={{
+                      backgroundColor: '#0F172A',
+                      borderColor: '#1E293B',
+                      borderRadius: '12px',
+                      color: '#F8FAFC',
+                      fontSize: '12px',
+                    }}
+                  />
+                  <Bar dataKey="income" name="Income" fill="#10B981" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="spending" name="Spending" fill="#4F46E5" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="h-full flex items-center justify-center text-sm text-slate-400">No data available.</div>
+            )}
+          </div>
+        </div>
+
+        <div className="surface-card p-6 h-[360px] flex flex-col">
+          <h3 className="font-display font-bold text-base text-slate-900 dark:text-white mb-3">
+            Category Share
+          </h3>
+          <div className="flex-1 min-h-0">
             {categoryData.length > 0 ? (
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie
                     data={categoryData}
                     cx="50%"
-                    cy="45%"
+                    cy="44%"
                     innerRadius={50}
-                    outerRadius={75}
+                    outerRadius={78}
                     paddingAngle={3}
                     dataKey="amount"
+                    nameKey="category"
                   >
-                    {categoryData.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                    {categoryData.map((entry, idx) => (
+                      <Cell key={entry.category} fill={CHART_COLORS[idx % CHART_COLORS.length]} />
                     ))}
                   </Pie>
-                  <Tooltip 
-                    formatter={(value) => `$${Number(value).toFixed(2)}`}
-                    contentStyle={{ backgroundColor: '#151B2C', borderColor: '#222C44', borderRadius: '12px' }}
-                    itemStyle={{ color: '#F3F4F6' }}
+                  <Tooltip
+                    formatter={(value) => formatCurrency(value)}
+                    contentStyle={{
+                      backgroundColor: '#0F172A',
+                      borderColor: '#1E293B',
+                      borderRadius: '12px',
+                      color: '#F8FAFC',
+                      fontSize: '12px',
+                    }}
                   />
-                  <Legend 
-                    layout="horizontal" 
-                    verticalAlign="bottom" 
-                    align="center"
-                    iconSize={8}
-                    iconType="circle"
-                    wrapperStyle={{ color: '#9CA3AF', fontSize: '11px', bottom: 0 }}
-                  />
+                  <Legend wrapperStyle={{ fontSize: '11px' }} iconType="circle" iconSize={8} />
                 </PieChart>
               </ResponsiveContainer>
             ) : (
-              <div className="h-full flex items-center justify-center text-gray-500">No data parsed yet.</div>
-            )}
-          </div>
-        </div>
-
-        {/* Cash Flow Card */}
-        <div className="glass-card p-6 rounded-2xl flex flex-col h-96">
-          <h4 className="text-lg font-semibold text-white mb-6">Inflow vs Outflow Trend</h4>
-          <div className="flex-1 min-h-0">
-            {monthlyData.length > 0 ? (
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={monthlyData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
-                  <XAxis dataKey="month" stroke="#6B7280" tickLine={false} />
-                  <YAxis stroke="#6B7280" tickLine={false} />
-                  <Tooltip 
-                    contentStyle={{ backgroundColor: '#151B2C', borderColor: '#222C44', borderRadius: '12px' }}
-                    labelStyle={{ color: '#9CA3AF' }}
-                    itemStyle={{ color: '#F3F4F6' }}
-                  />
-                  <Bar dataKey="income" name="Income" fill="#10B981" radius={[3, 3, 0, 0]} />
-                  <Bar dataKey="spending" name="Spending" fill="#3B82F6" radius={[3, 3, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            ) : (
-              <div className="h-full flex items-center justify-center text-gray-500">No trend data available.</div>
-            )}
-          </div>
-        </div>
-
-        {/* Top Merchants Card */}
-        <div className="glass-card p-6 rounded-2xl flex flex-col h-96">
-          <h4 className="text-lg font-semibold text-white mb-6">Top Outflow Merchants</h4>
-          <div className="flex-1 min-h-0 flex flex-col justify-center gap-4">
-            {merchantData.length > 0 ? (
-              merchantData.map((m, idx) => {
-                const maxAmount = Math.max(...merchantData.map(item => item.amount));
-                const percentageWidth = maxAmount > 0 ? (m.amount / maxAmount) * 100 : 0;
-                return (
-                  <div key={idx} className="space-y-1">
-                    <div className="flex justify-between text-xs">
-                      <span className="font-semibold text-gray-300">{m.merchant}</span>
-                      <span className="font-semibold text-white">${m.amount.toFixed(2)}</span>
-                    </div>
-                    {/* Visual bar tracker */}
-                    <div className="w-full bg-darkBg h-2.5 rounded-full overflow-hidden border border-darkBorder">
-                      <div 
-                        className="bg-blue-600 h-full rounded-full transition-all duration-500" 
-                        style={{ width: `${percentageWidth}%` }}
-                      ></div>
-                    </div>
-                  </div>
-                );
-              })
-            ) : (
-              <div className="h-full flex items-center justify-center text-gray-500">No merchant logs.</div>
+              <div className="h-full flex items-center justify-center text-sm text-slate-400">No data available.</div>
             )}
           </div>
         </div>
       </div>
 
-      {/* Database Interactive Ledger Search */}
-      <div className="glass-card p-6 rounded-2xl">
-        <h4 className="text-lg font-semibold text-white mb-6">General Ledger Index</h4>
-        
-        {/* Search & Filter Controls */}
-        <div className="flex flex-col md:flex-row gap-4 items-center justify-between mb-6">
-          <div className="relative w-full md:w-80">
-            <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-500" />
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search merchants, description..."
-              className="w-full bg-darkBg border border-darkBorder rounded-xl pl-10 pr-4 py-2.5 text-sm focus:outline-none focus:border-blue-500 transition text-white placeholder-gray-500"
-            />
-          </div>
-          
-          <div className="flex w-full md:w-auto gap-4 items-center justify-end">
-            <Filter size={16} className="text-gray-500 hidden md:block" />
-            <select
-              value={filterCategory}
-              onChange={(e) => { setFilterCategory(e.target.value); setPage(1); }}
-              className="bg-darkBg border border-darkBorder text-gray-300 text-sm rounded-xl px-4 py-2.5 focus:outline-none focus:border-blue-500 transition w-full md:w-48"
-            >
-              <option value="">All Categories</option>
-              {categoriesList.map((cat, idx) => (
-                <option key={idx} value={cat}>{cat}</option>
+      {/* Merchants & Category Details */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="surface-card p-6 space-y-4">
+          <h3 className="font-display font-bold text-base text-slate-900 dark:text-white">
+            Top Outflow Merchants
+          </h3>
+          {merchantData.length > 0 ? (
+            <div className="space-y-3.5">
+              {merchantData.map((m) => (
+                <div key={m.merchant} className="space-y-1.5">
+                  <div className="flex justify-between text-xs">
+                    <span className="font-semibold text-slate-800 dark:text-slate-100">
+                      {m.merchant} <span className="font-normal text-slate-400">({m.count} tx)</span>
+                    </span>
+                    <span className="font-mono font-semibold text-slate-900 dark:text-white tabular">
+                      {formatCurrency(m.amount)}
+                    </span>
+                  </div>
+                  <div className="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-indigo-600 transition-all duration-500"
+                      style={{ width: `${maxMerchant > 0 ? (m.amount / maxMerchant) * 100 : 0}%` }}
+                    />
+                  </div>
+                </div>
               ))}
-            </select>
-          </div>
+            </div>
+          ) : (
+            <p className="text-sm text-slate-400">No merchant data available.</p>
+          )}
         </div>
 
-        {/* Ledger Table */}
-        <div className="overflow-x-auto">
-          <table className="w-full text-left">
-            <thead>
-              <tr className="border-b border-darkBorder text-gray-500 text-xs font-semibold uppercase tracking-wider pb-3">
-                <th className="pb-3">Date</th>
-                <th className="pb-3">Transaction ID</th>
-                <th className="pb-3">Merchant</th>
-                <th className="pb-3">Category</th>
-                <th className="pb-3">Description</th>
-                <th className="pb-3 text-right">Amount</th>
-                <th className="pb-3 text-right">Balance</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-darkBorder text-sm">
-              {filteredTransactions.length > 0 ? (
-                filteredTransactions.map((tx) => (
-                  <tr key={tx.id} className="hover:bg-gray-800/10 transition-colors">
-                    <td className="py-3.5 text-gray-400">{tx.date}</td>
-                    <td className="py-3.5 font-mono text-xs text-gray-400">{tx.transaction_id}</td>
-                    <td className="py-3.5 font-medium text-gray-200">{tx.merchant}</td>
-                    <td className="py-3.5">
-                      <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-800 border border-darkBorder text-gray-300">
-                        {tx.category}
-                      </span>
-                    </td>
-                    <td className="py-3.5 text-gray-400 max-w-xs truncate">{tx.description || '-'}</td>
-                    <td className={`py-3.5 text-right font-semibold ${tx.amount > 0 ? 'text-emerald-400' : 'text-gray-200'}`}>
-                      {tx.amount > 0 ? `+$${tx.amount.toFixed(2)}` : `-$${Math.abs(tx.amount).toFixed(2)}`}
-                    </td>
-                    <td className="py-3.5 text-right text-gray-400 font-medium">${tx.balance.toFixed(2)}</td>
+        <div className="surface-card p-6 space-y-4">
+          <div className="flex items-center justify-between">
+            <h3 className="font-display font-bold text-base text-slate-900 dark:text-white flex items-center gap-2">
+              <Repeat size={16} className="text-indigo-500" />
+              Detected Recurring Commitments
+            </h3>
+            <span className="text-xs font-mono font-semibold text-indigo-600 dark:text-indigo-400 tabular">
+              ~{formatCurrency(data?.kpis?.recurring_monthly_estimate || 0)}/mo
+            </span>
+          </div>
+          {recurring.length > 0 ? (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-slate-100 dark:border-slate-800 text-slate-400 uppercase tracking-wider">
+                  <tr>
+                    <th className="py-2 font-semibold">Merchant</th>
+                    <th className="py-2 font-semibold">Cadence</th>
+                    <th className="py-2 font-semibold text-right">Avg Charge</th>
+                    <th className="py-2 font-semibold text-right">Est. / Year</th>
                   </tr>
-                ))
-              ) : (
-                <tr>
-                  <td colSpan="7" className="py-8 text-center text-gray-500">No transactions match your search search criteria.</td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Pagination Controls */}
-        <div className="flex justify-between items-center mt-6 pt-4 border-t border-darkBorder">
-          <span className="text-xs text-gray-500">Showing page {page}</span>
-          <div className="flex gap-2">
-            <button
-              onClick={() => setPage(prev => Math.max(1, prev - 1))}
-              disabled={page === 1}
-              className="p-2 rounded-lg bg-darkCard border border-darkBorder text-gray-400 hover:text-white transition disabled:opacity-30 disabled:cursor-not-allowed"
-            >
-              <ChevronLeft size={16} />
-            </button>
-            <button
-              onClick={() => setPage(prev => prev + 1)}
-              disabled={filteredTransactions.length < 50}
-              className="p-2 rounded-lg bg-darkCard border border-darkBorder text-gray-400 hover:text-white transition disabled:opacity-30 disabled:cursor-not-allowed"
-            >
-              <ChevronRight size={16} />
-            </button>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {recurring.map((r) => (
+                    <tr key={r.merchant}>
+                      <td className="py-2.5">
+                        <p className="font-semibold text-slate-800 dark:text-slate-100">{r.merchant}</p>
+                        <p className="text-[11px] text-slate-400">{r.category}</p>
+                      </td>
+                      <td className="py-2.5">
+                        <span className="px-2 py-0.5 rounded-full bg-sky-50 dark:bg-sky-500/15 text-sky-700 dark:text-sky-300 font-medium">
+                          {r.cadence}
+                        </span>
+                      </td>
+                      <td className="py-2.5 text-right font-mono text-slate-700 dark:text-slate-300 tabular">
+                        {formatCurrency(r.average_amount)}
+                      </td>
+                      <td className="py-2.5 text-right font-mono font-semibold text-slate-900 dark:text-white tabular">
+                        {formatCurrency(r.annual_estimate)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="text-sm text-slate-400 py-4">Upload more history (3+ billing cycles) to detect recurring bills.</p>
+          )}
         </div>
       </div>
     </div>

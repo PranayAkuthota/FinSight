@@ -1,10 +1,13 @@
 import random
-import uuid
-from datetime import datetime, date, timedelta
+from datetime import datetime, timedelta
 from sqlalchemy.orm import Session
-from models.transaction import Transaction
 
-# Constants for transaction generation
+from core.config import DEMO_USER_EMAIL, DEMO_USER_NAME, DEMO_USER_PASSWORD
+from core.security import hash_password
+from models.budget import Budget
+from models.transaction import Transaction
+from models.user import User
+
 CATEGORIES = {
     "Salary": ["FinSight Corp", "Tech Solutions Inc"],
     "Rent": ["Apex Properties", "Metro Living"],
@@ -14,182 +17,209 @@ CATEGORIES = {
     "Subscriptions": ["Netflix", "Spotify", "Amazon Prime", "Adobe", "ChatGPT Plus"],
     "Medical": ["CVS Pharmacy", "Walgreens", "General Health Clinic"],
     "Travel": ["Uber", "Lyft", "Shell Gas", "Chevron", "Delta Air", "Airbnb"],
-    "Shopping": ["Amazon", "Flipkart", "Target", "Best Buy", "Nike"]
+    "Shopping": ["Amazon", "Flipkart", "Target", "Best Buy", "Nike"],
 }
 
+DEFAULT_DEMO_BUDGETS = {
+    "Rent": 2000.0,
+    "Groceries": 900.0,
+    "Restaurants": 450.0,
+    "Utilities": 350.0,
+    "Subscriptions": 120.0,
+    "Medical": 250.0,
+    "Travel": 500.0,
+    "Shopping": 650.0,
+}
+
+
 def generate_transactions(count: int = 1000) -> list:
+    rng = random.Random(42)
     transactions = []
-    
-    # Start date 365 days ago
     start_date = datetime.now() - timedelta(days=365)
-    current_balance = 5000.0  # Starting balance
-    
-    # Pre-calculate salary and rent schedule
+    current_balance = 8500.0
+
     salary_days = [1, 15]
     rent_day = 5
-    
-    # Generate dates sequentially to simulate real balance progression
-    dates = []
-    for i in range(count):
-        days_offset = (i / count) * 365
-        txn_date = start_date + timedelta(days=days_offset)
-        dates.append(txn_date.date())
-        
-    dates.sort()
-    
+
+    dates = sorted(
+        (start_date + timedelta(days=(i / count) * 365)).date()
+        for i in range(count)
+    )
+
+    # Consistent monthly subscription cadence for recurring detection
+    for month_offset in range(12):
+        sub_date = (datetime.now() - timedelta(days=month_offset * 30)).date()
+        for merchant, amt, cat in [
+            ("Netflix", -15.99, "Subscriptions"),
+            ("Spotify", -11.99, "Subscriptions"),
+            ("ChatGPT Plus", -20.00, "Subscriptions"),
+            ("Comcast", -84.50, "Utilities"),
+        ]:
+            transactions.append(
+                {
+                    "transaction_id": f"TXN-REC-{sub_date.strftime('%Y%m%d')}-{merchant[:3].upper()}",
+                    "date": sub_date,
+                    "merchant": merchant,
+                    "category": cat,
+                    "amount": amt,
+                    "balance": 0.0,
+                    "description": f"Recurring monthly {merchant} charge",
+                }
+            )
+
     for i, txn_date in enumerate(dates):
-        # Determine category and merchant
-        # Monthly salary
-        if txn_date.day in salary_days and not any(t["category"] == "Salary" and t["date"] == txn_date for t in transactions):
+        if txn_date.day in salary_days and not any(
+            t["category"] == "Salary" and t["date"] == txn_date for t in transactions
+        ):
             category = "Salary"
-            merchant = random.choice(CATEGORIES["Salary"])
-            amount = float(random.randint(2500, 4500))
-        # Monthly rent
-        elif txn_date.day == rent_day and not any(t["category"] == "Rent" and t["date"] == txn_date for t in transactions):
+            merchant = "FinSight Corp"
+            amount = float(rng.randint(3600, 4400))
+        elif txn_date.day == rent_day and not any(
+            t["category"] == "Rent" and t["date"] == txn_date for t in transactions
+        ):
             category = "Rent"
-            merchant = random.choice(CATEGORIES["Rent"])
-            amount = -float(random.randint(1200, 2000))
-        # Regular expenses
+            merchant = "Apex Properties"
+            amount = -1850.00
         else:
-            category = random.choice([c for c in CATEGORIES.keys() if c not in ["Salary", "Rent"]])
-            merchant = random.choice(CATEGORIES[category])
-            
-            # Category-specific pricing
+            category = rng.choice([c for c in CATEGORIES.keys() if c not in ["Salary", "Rent"]])
+            merchant = rng.choice(CATEGORIES[category])
+
             if category == "Groceries":
-                amount = -float(random.uniform(30, 180))
+                amount = -float(rng.uniform(28, 165))
             elif category == "Restaurants":
-                amount = -float(random.uniform(8, 75))
+                amount = -float(rng.uniform(8, 72))
             elif category == "Utilities":
-                amount = -float(random.uniform(50, 150))
+                amount = -float(rng.uniform(45, 130))
             elif category == "Subscriptions":
-                amount = -float(random.uniform(10, 30))
+                amount = -float(rng.uniform(9, 28))
             elif category == "Medical":
-                amount = -float(random.uniform(15, 120))
+                amount = -float(rng.uniform(15, 115))
             elif category == "Travel":
-                amount = -float(random.uniform(10, 60))
-                if random.random() < 0.05:  # Rare expensive flights
-                    amount = -float(random.uniform(300, 800))
-            else:  # Shopping
-                amount = -float(random.uniform(10, 350))
-                
-        # Format amounts to 2 decimal places
+                amount = -float(rng.uniform(10, 58))
+                if rng.random() < 0.05:
+                    amount = -float(rng.uniform(280, 720))
+            else:
+                amount = -float(rng.uniform(12, 240))
+
         amount = round(amount, 2)
-        current_balance = round(current_balance + amount, 2)
-        
-        # Descriptions
-        desc = f"Transaction at {merchant} for {category.lower()}"
+        desc = f"Purchase at {merchant} ({category.lower()})"
         if category == "Salary":
-            desc = "Monthly salary payout"
+            desc = "Biweekly payroll direct deposit"
         elif category == "Rent":
-            desc = "Monthly apartment rent payment"
-            
-        transactions.append({
-            "transaction_id": f"TXN-{txn_date.strftime('%Y%m%d')}-{i:04d}",
-            "date": txn_date,
-            "merchant": merchant,
-            "category": category,
-            "amount": amount,
-            "balance": current_balance,
-            "description": desc
-        })
-        
-    # Inject specific, recognizable anomalies for detection
+            desc = "Monthly apartment lease payment"
+
+        transactions.append(
+            {
+                "transaction_id": f"TXN-{txn_date.strftime('%Y%m%d')}-{i:04d}",
+                "date": txn_date,
+                "merchant": merchant,
+                "category": category,
+                "amount": amount,
+                "balance": 0.0,
+                "description": desc,
+            }
+        )
+
+    transactions.sort(key=lambda t: t["date"])
+
+    # Inject realistic anomalies (explained dynamically by IsolationForest stats)
     anomalies = [
-        # Huge spending anomaly
-        {
-            "merchant": "Fine Dining Bistro",
-            "category": "Restaurants",
-            "amount": -4500.00,
-            "description": "Corporate dinner event hosting"
-        },
-        # Electronic shopping anomaly
-        {
-            "merchant": "Best Buy",
-            "category": "Shopping",
-            "amount": -8200.00,
-            "description": "High-end developer workspace setups"
-        },
-        # Subscription anomaly
-        {
-            "merchant": "Netflix",
-            "category": "Subscriptions",
-            "amount": -999.00,
-            "description": "Premium multi-room package subscription billing error"
-        },
-        # High frequency anomalies (same merchant, same day, high amounts)
-        {
-            "merchant": "Apple Store",
-            "category": "Shopping",
-            "amount": -1200.00,
-            "description": "Apple iPad Pro purchase"
-        },
-        {
-            "merchant": "Apple Store",
-            "category": "Shopping",
-            "amount": -1200.00,
-            "description": "Apple iPad Pro purchase duplicate"
-        },
-        {
-            "merchant": "Apple Store",
-            "category": "Shopping",
-            "amount": -1200.00,
-            "description": "Apple iPad Pro purchase duplicate 2"
-        }
+        {"merchant": "Fine Dining Bistro", "category": "Restaurants", "amount": -4500.00, "description": "Corporate dinner event hosting"},
+        {"merchant": "Best Buy", "category": "Shopping", "amount": -8200.00, "description": "High-end developer workstation purchase"},
+        {"merchant": "Netflix", "category": "Subscriptions", "amount": -999.00, "description": "Unexpected annual enterprise billing charge"},
+        {"merchant": "Apple Store", "category": "Shopping", "amount": -1299.00, "description": "iPad Pro purchase"},
+        {"merchant": "Apple Store", "category": "Shopping", "amount": -1299.00, "description": "Duplicate iPad Pro charge"},
+        {"merchant": "Apple Store", "category": "Shopping", "amount": -1299.00, "description": "Duplicate iPad Pro charge #2"},
     ]
-    
-    # Distribute anomalies throughout the timeline
+
     for idx, anomaly in enumerate(anomalies):
-        pos = random.randint(100, len(transactions) - 50)
+        pos = rng.randint(120, len(transactions) - 60)
         target_date = transactions[pos]["date"]
-        
-        # Update balance
-        prev_balance = transactions[pos-1]["balance"]
-        amount = anomaly["amount"]
-        new_balance = round(prev_balance + amount, 2)
-        
-        # Update transactions in place or insert
-        anomaly_txn = {
-            "transaction_id": f"TXN-ANOM-{target_date.strftime('%Y%m%d')}-{idx}",
-            "date": target_date,
-            "merchant": anomaly["merchant"],
-            "category": anomaly["category"],
-            "amount": amount,
-            "balance": new_balance,
-            "description": anomaly["description"]
-        }
-        transactions.insert(pos, anomaly_txn)
-        
-        # Recalculate subsequent balances
-        running_bal = new_balance
-        for p in range(pos + 1, len(transactions)):
-            running_bal = round(running_bal + transactions[p]["amount"], 2)
-            transactions[p]["balance"] = running_bal
-            
+        transactions.insert(
+            pos,
+            {
+                "transaction_id": f"TXN-ANOM-{target_date.strftime('%Y%m%d')}-{idx}",
+                "date": target_date,
+                "merchant": anomaly["merchant"],
+                "category": anomaly["category"],
+                "amount": anomaly["amount"],
+                "balance": 0.0,
+                "description": anomaly["description"],
+            },
+        )
+
+    # Recalculate sequential running balance cleanly
+    running_bal = current_balance
+    for tx in transactions:
+        running_bal = round(running_bal + tx["amount"], 2)
+        tx["balance"] = running_bal
+
     return transactions
 
-def seed_database_if_empty(db: Session):
-    existing_count = db.query(Transaction).count()
-    if existing_count > 0:
-        print(f"Database already contains {existing_count} transactions. Seeding skipped.")
-        return
-        
-    print("Seeding database with 1000+ realistic transactions...")
-    tx_data = generate_transactions(1000)
-    
-    db_transactions = []
-    for tx in tx_data:
-        db_txn = Transaction(
-            transaction_id=tx["transaction_id"],
-            date=tx["date"],
-            merchant=tx["merchant"],
-            category=tx["category"],
-            amount=tx["amount"],
-            balance=tx["balance"],
-            description=tx["description"]
-        )
-        db_transactions.append(db_txn)
-        
-    # Bulk save
-    db.bulk_save_objects(db_transactions)
+
+def ensure_demo_user(db: Session) -> User:
+    demo_user = db.query(User).filter(User.email == DEMO_USER_EMAIL).first()
+    if demo_user:
+        return demo_user
+
+    demo_user = User(
+        email=DEMO_USER_EMAIL,
+        full_name=DEMO_USER_NAME,
+        hashed_password=hash_password(DEMO_USER_PASSWORD),
+        role="reviewer",
+        is_demo=True,
+    )
+    db.add(demo_user)
     db.commit()
-    print("Database seeding completed.")
+    db.refresh(demo_user)
+    return demo_user
+
+
+def seed_budgets_if_empty(db: Session, user_id: int) -> None:
+    existing = db.query(Budget).filter(Budget.user_id == user_id).count()
+    if existing > 0:
+        return
+    for category, limit in DEFAULT_DEMO_BUDGETS.items():
+        db.add(Budget(user_id=user_id, category=category, monthly_limit=limit))
+    db.commit()
+
+
+def seed_database_if_empty(db: Session, user_id: int = None) -> User:
+    """
+    Ensure the demo user exists, attach any legacy orphan transactions to it,
+    and seed realistic transactions + monthly budgets if empty.
+    """
+    demo_user = ensure_demo_user(db)
+    target_user_id = user_id or demo_user.id
+
+    # Migrate legacy rows created before multi-tenant auth
+    orphans = db.query(Transaction).filter(Transaction.user_id.is_(None)).all()
+    if orphans:
+        for row in orphans:
+            row.user_id = demo_user.id
+        db.commit()
+
+    existing_count = db.query(Transaction).filter(Transaction.user_id == target_user_id).count()
+    if existing_count == 0:
+        print(f"Seeding realistic financial dataset for user_id={target_user_id}...")
+        tx_data = generate_transactions(950)
+        db_transactions = [
+            Transaction(
+                user_id=target_user_id,
+                transaction_id=tx["transaction_id"],
+                date=tx["date"],
+                merchant=tx["merchant"],
+                category=tx["category"],
+                amount=tx["amount"],
+                balance=tx["balance"],
+                description=tx["description"],
+                anomaly_status="pending",
+            )
+            for tx in tx_data
+        ]
+        db.bulk_save_objects(db_transactions)
+        db.commit()
+        print("Database seeding completed.")
+
+    seed_budgets_if_empty(db, target_user_id)
+    return demo_user

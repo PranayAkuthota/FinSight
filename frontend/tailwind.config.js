@@ -4,22 +4,19 @@ export default {
     "./index.html",
     "./src/**/*.{js,ts,jsx,tsx}",
   ],
-  darkMode: 'class', // Allow dark mode styling
+  darkMode: "class",
   theme: {
     extend: {
-      colors: {
-        darkBg: "#F8FAFC",
-        darkCard: "#FFFFFF",
-        darkBorder: "#E2E8F0",
-        brandBlue: "#3B82F6",
-        brandGreen: "#10B981",
-        brandRed: "#EF4444",
-        brandPurple: "#8B5CF6",
-      },
       fontFamily: {
-        sans: ['Inter', 'sans-serif'],
-      }
+        sans: ["Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "sans-serif"],
+        display: ["Plus Jakarta Sans", "Inter", "sans-serif"],
+        mono: ["JetBrains Mono", "ui-monospace", "SFMono-Regular", "monospace"],
+      },
+      boxShadow: {
+        card: "0 1px 2px 0 rgb(15 23 42 / 0.04), 0 1px 3px 0 rgb(15 23 42 / 0.05)",
+        elevated: "0 10px 30px -10px rgb(15 23 42 / 0.12)",
+      },
     },
   },
   plugins: [],
-}
+};

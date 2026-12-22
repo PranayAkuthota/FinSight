@@ -1,195 +1,249 @@
 import React, { useState } from 'react';
-import { UploadCloud, FileSpreadsheet, CheckCircle2, AlertCircle, RefreshCw } from 'lucide-react';
-import axios from 'axios';
+import { UploadCloud, FileSpreadsheet, Download, Loader2, CheckCircle2, X } from 'lucide-react';
+import { api, getApiError } from '../api/client';
+
+const REQUIRED_HEADERS = ['date', 'transaction_id', 'merchant', 'category', 'amount', 'balance'];
 
 export default function UploadCSV({ onUploadSuccess, triggerToast }) {
   const [dragActive, setDragActive] = useState(false);
   const [file, setFile] = useState(null);
+  const [previewRows, setPreviewRows] = useState([]);
+  const [previewHeaders, setPreviewHeaders] = useState([]);
   const [uploading, setUploading] = useState(false);
+  const [result, setResult] = useState(null);
 
-  const handleDrag = (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (e.type === "dragenter" || e.type === "dragover") {
-      setDragActive(true);
-    } else if (e.type === "dragleave") {
-      setDragActive(false);
+  const inspectCsv = (selected) => {
+    setFile(selected);
+    setResult(null);
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const text = String(ev.target?.result || '');
+      const lines = text.split(/\r?\n/).filter((l) => l.trim().length > 0).slice(0, 6);
+      if (lines.length === 0) return;
+      const parseLine = (line) => line.split(',').map((cell) => cell.trim().replace(/^"|"$/g, ''));
+      setPreviewHeaders(parseLine(lines[0]));
+      setPreviewRows(lines.slice(1).map(parseLine));
+    };
+    reader.readAsText(selected.slice(0, 64_000));
+  };
+
+  const handleSelect = (selected) => {
+    if (!selected) return;
+    if (!selected.name.toLowerCase().endsWith('.csv')) {
+      triggerToast('Only .csv files are supported.', 'error');
+      return;
     }
+    inspectCsv(selected);
   };
 
   const handleDrop = (e) => {
     e.preventDefault();
     e.stopPropagation();
     setDragActive(false);
-    
-    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-      const selectedFile = e.dataTransfer.files[0];
-      if (selectedFile.name.endsWith('.csv')) {
-        setFile(selectedFile);
-      } else {
-        triggerToast("Only CSV files are supported.", "error");
-      }
-    }
+    handleSelect(e.dataTransfer.files?.[0]);
   };
 
-  const handleFileChange = (e) => {
-    if (e.target.files && e.target.files[0]) {
-      const selectedFile = e.target.files[0];
-      if (selectedFile.name.endsWith('.csv')) {
-        setFile(selectedFile);
-      } else {
-        triggerToast("Only CSV files are supported.", "error");
-      }
-    }
+  const clearFile = () => {
+    setFile(null);
+    setPreviewHeaders([]);
+    setPreviewRows([]);
   };
 
-  const uploadFile = async () => {
+  const handleUpload = async () => {
     if (!file) return;
     setUploading(true);
+    setResult(null);
     const formData = new FormData();
-    formData.append("file", file);
-
+    formData.append('file', file);
     try {
-      const res = await axios.post("/api/upload", formData, {
-        headers: {
-          "Content-Type": "multipart/form-data",
-        },
-      });
-      triggerToast(res.data.message || "File uploaded successfully!", "success");
-      setFile(null);
-      if (onUploadSuccess) onUploadSuccess();
+      const res = await api.post('/api/upload', formData);
+      setResult(res.data);
+      triggerToast(res.data.message || 'CSV imported successfully!');
+      clearFile();
+      onUploadSuccess?.();
     } catch (err) {
-      const errMsg = err.response?.data?.detail || "Failed to upload CSV file.";
-      triggerToast(errMsg, "error");
+      triggerToast(getApiError(err, 'CSV upload failed.'), 'error');
     } finally {
       setUploading(false);
     }
   };
 
-  // Dynamically generate and download a sample CSV template for testing
   const downloadTemplate = () => {
-    const csvContent = [
-      ["date", "transaction_id", "merchant", "category", "amount", "balance", "description"],
-      ["2026-07-01", "TXN-MAN-9001", "Tesla Charging", "Travel", "-45.00", "4955.00", "Supercharger refill"],
-      ["2026-07-02", "TXN-MAN-9002", "Amazon Web Services", "Utilities", "-350.00", "4605.00", "Monthly cloud server billing"],
-      ["2026-07-03", "TXN-MAN-9003", "FinSight Corp Payout", "Salary", "5000.00", "9605.00", "Bonus payout"],
-      ["2026-07-04", "TXN-MAN-9004", "Rolex Boutique", "Shopping", "-12000.00", "-2395.00", "Suspicious expensive luxury watch purchase"],
-      ["2026-07-04", "TXN-MAN-9005", "Walmart Supercenter", "Groceries", "-120.50", "-2515.50", "Weekly grocery run"]
-    ].map(e => e.join(",")).join("\n");
+    const csv = [
+      ['date', 'transaction_id', 'merchant', 'category', 'amount', 'balance', 'description'],
+      ['2026-07-01', 'TXN-DEMO-9001', 'Tesla Charging', 'Travel', '-45.00', '4955.00', 'Supercharger refill'],
+      ['2026-07-02', 'TXN-DEMO-9002', 'AWS Cloud', 'Utilities', '-350.00', '4605.00', 'Monthly server billing'],
+      ['2026-07-03', 'TXN-DEMO-9003', 'FinSight Corp', 'Salary', '5200.00', '9805.00', 'Payroll deposit'],
+      ['2026-07-04', 'TXN-DEMO-9004', 'Rolex Boutique', 'Shopping', '-12000.00', '-2195.00', 'High-value watch outlier'],
+      ['2026-07-04', 'TXN-DEMO-9005', 'Trader Joe’s', 'Groceries', '-112.40', '-2307.40', 'Weekly groceries'],
+    ]
+      .map((r) => r.join(','))
+      .join('\n');
 
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.setAttribute("href", url);
-    link.setAttribute("download", "finsight_sample_ledger.csv");
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'finsight_sample_ledger.csv';
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
+  const normalizedHeaders = previewHeaders.map((h) => h.toLowerCase().replace(/[\s-]/g, '_'));
+  const missingHeaders = previewHeaders.length
+    ? REQUIRED_HEADERS.filter((req) => !normalizedHeaders.includes(req))
+    : [];
+
   return (
-    <div className="max-w-2xl mx-auto space-y-8 animate-fadeIn">
-      <div>
-        <h2 className="text-3xl font-extrabold tracking-tight text-white">Upload Financial CSV</h2>
-        <p className="text-gray-400 mt-1">Ingest new bank statements. The anomaly detection model and vector indexing pipeline will retrain instantly.</p>
+    <div className="max-w-3xl mx-auto space-y-6 animate-fadeIn">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h2 className="text-2xl sm:text-3xl font-display font-extrabold text-slate-900 dark:text-white">
+            Import CSV Statement
+          </h2>
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+            Preview rows, validate schema, deduplicate IDs, and retrain ML + FAISS automatically.
+          </p>
+        </div>
+        <button onClick={downloadTemplate} className="btn-secondary self-start">
+          <Download size={15} />
+          Sample CSV
+        </button>
       </div>
 
-      <div className="glass-card p-8 rounded-2xl space-y-6">
-        {/* Drag and Drop Zone */}
+      {/* Dropzone */}
+      <div className="surface-card p-6 space-y-5">
         <div
-          onDragEnter={handleDrag}
-          onDragOver={handleDrag}
-          onDragLeave={handleDrag}
+          onDragEnter={(e) => {
+            e.preventDefault();
+            setDragActive(true);
+          }}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDragActive(true);
+          }}
+          onDragLeave={() => setDragActive(false)}
           onDrop={handleDrop}
-          className={`border-2 border-dashed rounded-xl p-10 flex flex-col items-center justify-center transition-all ${
-            dragActive 
-              ? 'border-blue-500 bg-blue-500/5' 
-              : file 
-                ? 'border-emerald-500/50 bg-emerald-500/5' 
-                : 'border-darkBorder bg-darkBg/30 hover:border-gray-700'
+          className={`border-2 border-dashed rounded-2xl p-10 text-center transition ${
+            dragActive
+              ? 'border-indigo-500 bg-indigo-50/50 dark:bg-indigo-500/10'
+              : file
+                ? 'border-emerald-400 bg-emerald-50/30 dark:bg-emerald-500/5'
+                : 'border-slate-300 dark:border-slate-700 hover:border-indigo-400'
           }`}
         >
           <input
+            id="csv-upload-input"
             type="file"
-            id="csv-file-input"
-            className="hidden"
             accept=".csv"
-            onChange={handleFileChange}
+            className="hidden"
+            onChange={(e) => handleSelect(e.target.files?.[0])}
           />
-          
+
           {file ? (
-            <div className="flex flex-col items-center text-center space-y-4">
-              <div className="bg-emerald-500/10 p-4 rounded-full border border-emerald-500/25 text-emerald-400">
-                <FileSpreadsheet size={32} />
+            <div className="flex flex-col items-center gap-3">
+              <div className="p-3.5 rounded-2xl bg-emerald-100 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400">
+                <FileSpreadsheet size={28} />
               </div>
               <div>
-                <p className="font-semibold text-white">{file.name}</p>
-                <p className="text-xs text-gray-500 mt-1">{(file.size / 1024).toFixed(2)} KB</p>
+                <p className="font-semibold text-slate-900 dark:text-white">{file.name}</p>
+                <p className="text-xs text-slate-400 font-mono">{(file.size / 1024).toFixed(1)} KB</p>
               </div>
-              <div className="flex gap-3">
-                <button
-                  onClick={() => setFile(null)}
-                  disabled={uploading}
-                  className="px-4 py-2 text-xs font-semibold rounded-lg bg-gray-800 text-gray-400 hover:text-white border border-darkBorder transition"
-                >
-                  Clear File
-                </button>
-                <label
-                  htmlFor="csv-file-input"
-                  className="px-4 py-2 text-xs font-semibold rounded-lg bg-gray-800 text-gray-300 hover:text-white border border-darkBorder cursor-pointer transition"
-                >
-                  Change File
-                </label>
-              </div>
+              <button onClick={clearFile} className="btn-secondary text-xs py-1.5 px-3">
+                <X size={13} />
+                Remove file
+              </button>
             </div>
           ) : (
-            <label htmlFor="csv-file-input" className="flex flex-col items-center cursor-pointer text-center space-y-4">
-              <div className="bg-blue-500/10 p-4 rounded-full border border-blue-500/25 text-blue-400">
-                <UploadCloud size={32} />
+            <label htmlFor="csv-upload-input" className="cursor-pointer flex flex-col items-center gap-3">
+              <div className="p-3.5 rounded-2xl bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400">
+                <UploadCloud size={28} />
               </div>
-              <div>
-                <span className="text-sm font-semibold text-blue-400 hover:underline">Click to upload</span>
-                <span className="text-sm text-gray-400"> or drag and drop statement CSV</span>
-                <p className="text-xs text-gray-500 mt-1">Make sure column headers are: date, transaction_id, merchant, category, amount, balance</p>
+              <div className="space-y-1">
+                <p className="text-sm font-medium text-slate-700 dark:text-slate-200">
+                  <span className="text-indigo-600 dark:text-indigo-400 font-semibold hover:underline">
+                    Click to browse
+                  </span>{' '}
+                  or drag & drop a bank statement CSV
+                </p>
+                <p className="text-xs text-slate-400">
+                  Required columns: {REQUIRED_HEADERS.join(', ')} (max 5 MB, UTF-8)
+                </p>
               </div>
             </label>
           )}
         </div>
 
-        {/* Action Button */}
+        {/* Missing headers warning */}
+        {missingHeaders.length > 0 && (
+          <div className="p-3 rounded-xl text-xs font-medium bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300">
+            Missing required column(s): <strong>{missingHeaders.join(', ')}</strong>
+          </div>
+        )}
+
+        {/* Live preview */}
+        {previewRows.length > 0 && (
+          <div className="space-y-2">
+            <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+              Preview (First {previewRows.length} rows)
+            </p>
+            <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800">
+                  <tr>
+                    {previewHeaders.map((h, i) => (
+                      <th key={i} className="px-3 py-2 font-semibold text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                        {h}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {previewRows.map((row, rIdx) => (
+                    <tr key={rIdx}>
+                      {row.map((cell, cIdx) => (
+                        <td key={cIdx} className="px-3 py-2 text-slate-700 dark:text-slate-300 whitespace-nowrap font-mono">
+                          {cell}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
         {file && (
           <button
-            onClick={uploadFile}
-            disabled={uploading}
-            className="w-full flex items-center justify-center gap-2 py-3.5 rounded-xl font-bold bg-blue-600 hover:bg-blue-500 text-white transition disabled:opacity-50"
+            onClick={handleUpload}
+            disabled={uploading || missingHeaders.length > 0}
+            className="btn-primary w-full py-3"
           >
             {uploading ? (
               <>
-                <RefreshCw size={18} className="animate-spin" />
-                <span>Processing Models & Ingestion...</span>
+                <Loader2 size={16} className="animate-spin" />
+                Importing & Retraining ML Model...
               </>
             ) : (
-              <span>Process Statement Ingestion</span>
+              'Import Statement & Run Detection'
             )}
           </button>
         )}
-      </div>
 
-      {/* CSV Spec Helper */}
-      <div className="glass-card p-6 rounded-2xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <h4 className="font-semibold text-white flex items-center gap-2">
-            <CheckCircle2 size={16} className="text-blue-400" />
-            <span>Need a sample template for testing?</span>
-          </h4>
-          <p className="text-xs text-gray-400">Download a pre-formatted ledger CSV with synthetic anomalies to test pipeline accuracy immediately.</p>
-        </div>
-        <button
-          onClick={downloadTemplate}
-          className="px-4 py-2.5 text-xs font-bold rounded-lg bg-blue-600/10 border border-blue-500/20 text-blue-400 hover:bg-blue-600/20 transition-all shrink-0"
-        >
-          Download Sample CSV
-        </button>
+        {result && (
+          <div className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 flex items-start gap-3 text-sm text-emerald-800 dark:text-emerald-200">
+            <CheckCircle2 size={18} className="shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-400" />
+            <div>
+              <p className="font-semibold">{result.message}</p>
+              <p className="text-xs opacity-80 mt-0.5">
+                {result.anomalies_flagged ?? 0} total anomalies flagged after retraining. FAISS vector index is updating in the background.
+              </p>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

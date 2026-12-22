@@ -1,30 +1,46 @@
-# FinSight AI — Financial Insights & Anomaly Detection Platform
+# FinSight AI — Multi-Tenant Financial Intelligence Platform
 
-FinSight AI is a full-stack financial transaction analysis dashboard built with FastAPI, SQLAlchemy (PostgreSQL with automatic local SQLite fallback), scikit-learn (`IsolationForest`), FAISS + LangChain RAG (with a deterministic local query fallback when no LLM API key is configured), and React (Vite + Tailwind CSS + Recharts).
-
----
-
-## Architecture
-
-- **Structured Store (PostgreSQL / SQLite fallback):** Stores financial transactions and anomaly flags via SQLAlchemy (`backend/database/connection.py`). If PostgreSQL at `DATABASE_URL` is unreachable on startup, it falls back cleanly to a project-root `finsight.db` SQLite database (`sqlite:///<repo>/finsight.db`).
-- **Anomaly Engine (`backend/services/anomaly_service.py`):** Trains a scikit-learn `IsolationForest` (`contamination=0.02`, minimum 15 transactions) on amount, daily spend, daily transaction frequency, and encoded merchant/category features.
-- **Semantic Vector Store (`backend/services/rag_service.py`):** Builds a local FAISS index (`backend/faiss_index_store/`) using `sentence-transformers` (`all-MiniLM-L6-v2`) when installed, `OpenAIEmbeddings` when configured with `EMBEDDING_MODEL=openai`, or a dummy vector fallback if `sentence-transformers` is absent.
-- **Query / Chat Engine (`POST /api/chat`):** Queries LangChain + OpenAI-compatible chat models when `OPENAI_API_KEY` is configured; otherwise falls back to `execute_mock_llm` (rule-based SQL/Python aggregations for common questions and retrieved context snippets).
+FinSight AI is a full-stack personal & small-business financial intelligence application built with **FastAPI**, **SQLAlchemy** (PostgreSQL with automatic local SQLite fallback), **scikit-learn (`IsolationForest`)**, **FAISS + LangChain Hybrid RAG**, and **React 18** (Vite + Tailwind CSS + Recharts).
 
 ---
 
-## Setup & Running Locally
+## Key Capabilities
 
-### Option 1: Docker Compose (PostgreSQL + Backend + Frontend)
+- **Multi-Tenant Authentication & 1-Click Demo Workspace**
+  - Salted PBKDF2-HMAC-SHA256 password hashing and HS256 JWT sessions (`POST /api/auth/register`, `/login`, `/demo`, `/me`).
+  - Strict per-user isolation across transactions, budgets, anomalies, and FAISS vector indexes.
+  - Instant **"Try Live Demo"** button preloaded with 950+ realistic transactions, monthly budgets, recurring bills, and injected anomalies.
+- **Full Transaction Ledger & CRUD (`Transactions`)**
+  - Server-side search, category/type/date-range filters, column sorting, pagination, add/edit/delete modals, and formula-safe CSV export.
+- **Cash Flow Analytics & Recurring Discovery (`Analytics`)**
+  - Timeframe selector (`3M` / `6M` / `12M` / `All`), inflow vs outflow + net cash flow chart, category breakdown, top merchants, savings rate, and automatic recurring subscription/bill detection.
+- **Monthly Category Budgets (`Budgets`)**
+  - Set, edit, and track monthly spending limits per category with real-time utilization bars (`On Track` / `Near Limit` / `Over Budget`).
+- **ML Anomaly Review Queue (`Anomalies`)**
+  - Per-user `IsolationForest` (`contamination=0.02`) generating **dynamic statistical explanations** (velocity spikes, category median multiples, z-score deviations, daily outflow bursts).
+  - Human-in-the-loop review workflow (`Pending` / `Confirmed` / `Dismissed`) preserved across retrains.
+- **Hybrid SQL + FAISS AI Copilot (`Ask AI`)**
+  - Computes exact user-scoped aggregations in Python before passing context + semantic vector matches to the LLM (`ChatOpenAI` / Gemini OpenAI-compatible endpoint) or the deterministic local hybrid engine when no API key is set.
+- **Validated CSV Import (`Import CSV`)**
+  - Drag-and-drop upload with live client-side row preview, schema checks, intra-CSV and DB deduplication, inline anomaly retraining, and background FAISS indexing.
+- **Production-Ready Containerization**
+  - Backend installs `psycopg2-binary` for PostgreSQL and exposes a `/api/health` Docker healthcheck.
+  - Frontend uses a multi-stage **Node → Nginx** build with gzip, security headers, SPA routing, and `/api/` reverse proxy.
+
+---
+
+## Running Locally
+
+### Option 1: Docker Compose (PostgreSQL + FastAPI + Nginx SPA)
 ```bash
 cp .env.example .env
-# Optional: set OPENAI_API_KEY in .env for live LLM answers
+# Optional: set JWT_SECRET_KEY, POSTGRES_PASSWORD, and OPENAI_API_KEY in .env
 docker compose up --build
 ```
 - Frontend: `http://localhost:3000`
 - Backend API Docs: `http://localhost:8000/docs`
 
-### Option 2: Local Dev Without Docker (SQLite Fallback)
+### Option 2: Local Development (SQLite Fallback)
 ```bash
 # Backend
 cd backend
@@ -39,48 +55,25 @@ npm ci
 npm run dev
 ```
 
-On first startup when the `transactions` table is empty, `backend/main.py` seeds 1,000 synthetic transactions (`backend/utils/data_generator.py`), trains the `IsolationForest` model, and builds the local FAISS index.
+---
 
-### Environment Variables
+## Verification & CI
+
+```bash
+# Backend test suite (16 tests covering auth, isolation, CRUD, budgets, ML, RAG, CSV, health)
+backend/.venv/bin/pytest backend/tests -v
+
+# Frontend lint & production build
+npm --prefix frontend run lint
+npm --prefix frontend run build
+```
+
+---
+
+## Environment Variables
 See [.env.example](./.env.example):
-- `DATABASE_URL` — PostgreSQL connection string (falls back to `finsight.db` at the repo root if unreachable)
-- `OPENAI_API_KEY`, `OPENAI_API_BASE`, `MODEL_NAME`, `EMBEDDING_MODEL` — Optional LLM/embeddings configuration
-- `CORS_ORIGINS` — Comma-separated allowed origins (defaults to `http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173`; wildcard `*` disables `allow_credentials`)
-
----
-
-## Running Tests & Frontend Checks
-
-### Backend Tests (`pytest`)
-```bash
-cd backend
-pip install -r requirements-test.txt
-pytest -v
-```
-`backend/tests/` uses an isolated temporary SQLite database and mocks/isolates FAISS/LLM network calls so tests run deterministically without PostgreSQL, external API keys, or downloading HuggingFace weights.
-
-### Frontend Lint & Build
-```bash
-cd frontend
-npm ci
-npm run lint
-npm run build
-```
-
----
-
-## API Endpoints
-
-- `GET /api/health` — Checks database connectivity (`SELECT 1`, compatible with both PostgreSQL and SQLite), FAISS index status, and LLM configuration.
-- `GET /api/transactions` — Paginated transactions (`page >= 1`, `1 <= page_size <= 100`) with optional `category` and `merchant` filters.
-- `POST /api/upload` — Validates `.csv` uploads (max 5 MB, required columns, finite numbers, valid dates), deduplicates both intra-CSV and existing DB `transaction_id`s, persists new rows, and retrains anomaly detection + FAISS indexing.
-- `POST /api/chat` — Answers questions via RAG (`ChatOpenAI` if configured, or `execute_mock_llm` fallback).
-- `GET /api/anomalies` — Returns transactions flagged by `IsolationForest` ordered by `anomaly_score` descending.
-- `GET /api/analytics` — Returns KPIs, monthly cash-flow trends, category distribution, and top 5 merchants.
-
----
-
-## Known Limitations
-- **Local Fallback Modes:** Without `OPENAI_API_KEY`, `/api/chat` uses `execute_mock_llm` (keyword/SQL aggregations) rather than generative reasoning; without `sentence-transformers` installed (e.g., lightweight CI environment), embeddings fall back to fixed dummy vectors.
-- **Unauthenticated Endpoints:** FinSight currently does not enforce user authentication; add auth middleware before exposing it publicly.
-- **Small Datasets:** `IsolationForest` requires at least 15 transactions in the database before flagging anomalies.
+- `DATABASE_URL` — PostgreSQL URL (falls back to `finsight.db` at repo root if unreachable)
+- `JWT_SECRET_KEY` — Signing key for HS256 JWT tokens (set a strong random value in production!)
+- `CORS_ORIGINS` — Comma-separated allowed origins (wildcard `*` automatically disables `allow_credentials`)
+- `OPENAI_API_KEY`, `OPENAI_API_BASE`, `MODEL_NAME`, `EMBEDDING_MODEL` — Optional LLM & embeddings configuration
+- `VITE_API_URL` — Leave blank when serving behind Nginx `/api` proxy or Vite dev proxy

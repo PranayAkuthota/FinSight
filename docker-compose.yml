@@ -1,20 +1,18 @@
-version: '3.8'
-
 services:
   db:
     image: postgres:15-alpine
     container_name: finsight-db
-    restart: always
+    restart: unless-stopped
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgrespassword
-      POSTGRES_DB: finsight
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgrespassword}
+      POSTGRES_DB: ${POSTGRES_DB:-finsight}
     ports:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d finsight"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-finsight}"]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -24,38 +22,36 @@ services:
       context: ./backend
       dockerfile: Dockerfile
     container_name: finsight-backend
-    restart: always
+    restart: unless-stopped
     environment:
-      - DATABASE_URL=postgresql://postgres:postgrespassword@db:5432/finsight
-      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgrespassword}@db:5432/${POSTGRES_DB:-finsight}
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY:-finsight-dev-only-secret-change-in-production}
+      - CORS_ORIGINS=${CORS_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
       - OPENAI_API_BASE=${OPENAI_API_BASE:-https://api.openai.com/v1}
       - MODEL_NAME=${MODEL_NAME:-gpt-4o-mini}
-      - EMBEDDING_MODEL=local
+      - EMBEDDING_MODEL=${EMBEDDING_MODEL:-local}
     ports:
       - "8000:8000"
     depends_on:
       db:
         condition: service_healthy
     volumes:
-      - ./backend:/app
-      - faiss_index:/app/faiss_index
+      - faiss_index_store:/app/faiss_index_store
 
   frontend:
     build:
       context: ./frontend
       dockerfile: Dockerfile
+      args:
+        VITE_API_URL: ""
     container_name: finsight-frontend
-    restart: always
+    restart: unless-stopped
     ports:
-      - "3000:3000"
+      - "3000:80"
     depends_on:
       - backend
-    volumes:
-      - ./frontend:/app
-      - /app/node_modules
-    environment:
-      - VITE_API_URL=http://localhost:8000
 
 volumes:
   postgres_data:
-  faiss_index:
+  faiss_index_store:

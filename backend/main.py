@@ -1,53 +1,37 @@
 from contextlib import asynccontextmanager
-import os
-from typing import List, Tuple
+import time
 
 from dotenv import load_dotenv
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 load_dotenv()
 
+from api.auth import router as auth_router
 from api.endpoints import router as api_router
+from core.config import get_cors_config, is_using_default_jwt_secret
 from database.connection import SessionLocal, init_db
 from services.anomaly_service import retrain_anomaly_detector
 from services.rag_service import index_transactions
 from utils.data_generator import seed_database_if_empty
 
-DEFAULT_CORS_ORIGINS = (
-    "http://localhost:3000,"
-    "http://127.0.0.1:3000,"
-    "http://localhost:5173,"
-    "http://127.0.0.1:5173"
-)
-
-
-def get_cors_config(raw_origins: str = None) -> Tuple[List[str], bool]:
-    """
-    Parse CORS_ORIGINS and ensure allow_credentials is never paired with wildcard '*'.
-    """
-    value = raw_origins if raw_origins is not None else os.getenv("CORS_ORIGINS", DEFAULT_CORS_ORIGINS)
-    origins = [origin.strip() for origin in value.split(",") if origin.strip()]
-    if not origins:
-        origins = [origin.strip() for origin in DEFAULT_CORS_ORIGINS.split(",")]
-    allow_credentials = "*" not in origins
-    return origins, allow_credentials
-
 
 def run_startup_tasks():
-    print("Initializing FinSight database and engines...")
+    print("Initializing FinSight AI v2 database and ML engines...")
+    if is_using_default_jwt_secret():
+        print("[Security Notice] Using default dev JWT_SECRET_KEY. Set JWT_SECRET_KEY in production!")
     init_db()
 
     db = SessionLocal()
     try:
-        seed_database_if_empty(db)
-        retrain_anomaly_detector(db)
-        index_transactions(db)
+        demo_user = seed_database_if_empty(db)
+        retrain_anomaly_detector(db, user_id=demo_user.id)
+        index_transactions(db, user_id=demo_user.id)
     except Exception as exc:
-        print(f"Error during startup seeder/indexing: {exc}")
+        print(f"Error during startup seeding/indexing: {exc}")
     finally:
         db.close()
-    print("Startup sequence complete. FinSight backend is online.")
+    print("Startup sequence complete. FinSight AI backend is online.")
 
 
 @asynccontextmanager
@@ -58,8 +42,8 @@ async def lifespan(_app: FastAPI):
 
 app = FastAPI(
     title="FinSight AI API",
-    description="LLM-Powered Financial Analysis & Anomaly Detection Platform Backend",
-    version="1.0.0",
+    description="Multi-tenant Financial Intelligence, Anomaly Detection & Hybrid RAG Platform",
+    version="2.0.0",
     lifespan=lifespan,
 )
 
@@ -72,13 +56,28 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
+@app.middleware("http")
+async def add_security_and_timing_headers(request: Request, call_next):
+    start = time.perf_counter()
+    response = await call_next(request)
+    elapsed_ms = (time.perf_counter() - start) * 1000
+    response.headers["X-Process-Time-Ms"] = f"{elapsed_ms:.1f}"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    return response
+
+
+app.include_router(auth_router)
 app.include_router(api_router)
 
 
 @app.get("/")
 def read_root():
     return {
-        "message": "Welcome to the FinSight AI API",
+        "name": "FinSight AI API",
+        "version": "2.0.0",
         "docs": "/docs",
         "health": "/api/health",
     }

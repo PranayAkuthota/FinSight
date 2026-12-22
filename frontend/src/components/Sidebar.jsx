@@ -1,98 +1,162 @@
 import React from 'react';
-import { 
-  LayoutDashboard, 
-  UploadCloud, 
-  MessageSquare, 
-  PieChart, 
-  AlertTriangle, 
-  Cpu,
-  Activity
+import {
+  LayoutDashboard,
+  ListOrdered,
+  PieChart,
+  Wallet,
+  ShieldAlert,
+  Sparkles,
+  UploadCloud,
+  TrendingUp,
+  X,
 } from 'lucide-react';
 
-export default function Sidebar({ activeTab, setActiveTab, health }) {
-  const menuItems = [
-    { id: 'dashboard', name: 'Dashboard', icon: LayoutDashboard },
-    { id: 'upload', name: 'Upload CSV', icon: UploadCloud },
-    { id: 'chat', name: 'Ask AI (RAG)', icon: MessageSquare },
-    { id: 'analytics', name: 'Analytics', icon: PieChart },
-    { id: 'anomalies', name: 'Anomalies', icon: AlertTriangle, count: health?.db_anomalies || 0 },
-  ];
+const NAV_ITEMS = [
+  { id: 'dashboard', label: 'Overview', icon: LayoutDashboard },
+  { id: 'transactions', label: 'Transactions', icon: ListOrdered },
+  { id: 'analytics', label: 'Analytics', icon: PieChart },
+  { id: 'budgets', label: 'Budgets', icon: Wallet },
+  { id: 'anomalies', label: 'Anomalies', icon: ShieldAlert },
+  { id: 'chat', label: 'Ask AI', icon: Sparkles },
+  { id: 'upload', label: 'Import CSV', icon: UploadCloud },
+];
+
+export default function Sidebar({ activeTab, setActiveTab, health, pendingAnomalies, mobileOpen, onCloseMobile }) {
+  const handleSelect = (id) => {
+    setActiveTab(id);
+    onCloseMobile?.();
+  };
 
   return (
-    <aside className="w-64 glass-card border-r border-darkBorder flex flex-col h-screen fixed left-0 top-0 z-20">
-      {/* Brand Header */}
-      <div className="p-6 border-b border-darkBorder flex items-center gap-3">
-        <div className="bg-blue-600 p-2 rounded-lg text-white shadow-lg shadow-blue-500/20">
-          <Cpu size={22} className="animate-pulse" />
-        </div>
-        <div>
-          <h1 className="font-bold text-lg leading-tight tracking-tight bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">
-            FinSight AI
-          </h1>
-          <span className="text-xs text-gray-500 font-medium tracking-widest uppercase">Intel Platform</span>
-        </div>
-      </div>
+    <>
+      {/* Mobile overlay */}
+      {mobileOpen && (
+        <div
+          className="fixed inset-0 z-30 bg-slate-900/50 backdrop-blur-xs lg:hidden"
+          onClick={onCloseMobile}
+        />
+      )}
 
-      {/* Navigation List */}
-      <nav className="flex-1 px-4 py-6 space-y-1">
-        {menuItems.map((item) => {
-          const Icon = item.icon;
-          const isActive = activeTab === item.id;
-          return (
-            <button
-              key={item.id}
-              onClick={() => setActiveTab(item.id)}
-              className={`w-full flex items-center justify-between px-4 py-3 rounded-xl transition-all duration-200 group ${
-                isActive
-                  ? 'bg-blue-600/15 text-blue-400 border border-blue-500/20 font-medium'
-                  : 'text-gray-400 hover:text-gray-200 hover:bg-gray-800/40 border border-transparent'
-              }`}
-            >
-              <div className="flex items-center gap-3">
-                <Icon size={18} className={isActive ? 'text-blue-400' : 'text-gray-400 group-hover:text-gray-300'} />
-                <span>{item.name}</span>
-              </div>
-              {item.id === 'anomalies' && health?.anomalies_count > 0 && (
-                <span className="px-2 py-0.5 text-xs font-semibold rounded-full bg-red-500/20 text-red-400 border border-red-500/25">
-                  {health.anomalies_count}
+      <aside
+        className={`fixed top-0 left-0 z-40 h-screen w-64 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col transition-transform duration-200 lg:translate-x-0 ${
+          mobileOpen ? 'translate-x-0' : '-translate-x-full'
+        }`}
+      >
+        {/* Brand */}
+        <div className="h-16 px-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shadow-indigo-500/30">
+              <TrendingUp size={18} />
+            </div>
+            <div>
+              <h1 className="font-display font-bold text-base leading-none text-slate-900 dark:text-white">
+                FinSight AI
+              </h1>
+              <span className="text-[10px] font-semibold uppercase tracking-widest text-slate-400">
+                Intel Platform
+              </span>
+            </div>
+          </div>
+          <button
+            onClick={onCloseMobile}
+            className="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+            aria-label="Close navigation"
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        {/* Navigation */}
+        <nav className="flex-1 px-3 py-5 space-y-1 overflow-y-auto">
+          <p className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-widest text-slate-400">
+            Workspace
+          </p>
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const active = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                onClick={() => handleSelect(item.id)}
+                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm transition-all ${
+                  active
+                    ? 'bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 font-semibold'
+                    : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-slate-100 font-medium'
+                }`}
+              >
+                <span className="flex items-center gap-3">
+                  <Icon
+                    size={17}
+                    className={active ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400 dark:text-slate-500'}
+                  />
+                  {item.label}
                 </span>
-              )}
-            </button>
-          );
-        })}
-      </nav>
+                {item.id === 'anomalies' && pendingAnomalies > 0 && (
+                  <span className="px-2 py-0.5 text-[11px] font-bold rounded-full bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300 tabular">
+                    {pendingAnomalies}
+                  </span>
+                )}
+                {item.id === 'chat' && (
+                  <span className="px-1.5 py-0.5 text-[10px] font-semibold rounded bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300">
+                    RAG
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
 
-      {/* System Status / Health Card */}
-      <div className="p-4 border-t border-darkBorder">
-        <div className="p-4 rounded-xl bg-darkBg/50 border border-darkBorder flex flex-col gap-2">
-          <div className="flex items-center justify-between">
-            <span className="text-xs text-gray-500 font-semibold uppercase tracking-wider">Services Health</span>
-            <div className="flex items-center gap-1.5">
-              <span className={`w-2 h-2 rounded-full ${health?.status === 'ok' ? 'bg-emerald-500 animate-ping' : 'bg-red-500'}`}></span>
-              <span className={`w-2 h-2 rounded-full absolute ${health?.status === 'ok' ? 'bg-emerald-500' : 'bg-red-500'}`}></span>
-              <span className="text-[10px] text-gray-400 capitalize">{health?.status || 'Offline'}</span>
-            </div>
-          </div>
-          <div className="text-[11px] space-y-1 mt-1">
-            <div className="flex justify-between">
-              <span className="text-gray-500">DB Status:</span>
-              <span className={health?.database === 'connected' ? 'text-gray-300' : 'text-red-400'}>{health?.database || 'disconnected'}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-gray-500">FAISS Index:</span>
-              <span className={health?.faiss_status === 'indexed_and_ready' ? 'text-emerald-400' : 'text-amber-400'}>
-                {health?.faiss_status === 'indexed_and_ready' ? 'Active' : 'Missing'}
+        {/* System Status */}
+        <div className="p-4 border-t border-slate-200 dark:border-slate-800 shrink-0">
+          <div className="surface-subtle p-3.5 space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                System Status
+              </span>
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                <span
+                  className={`w-1.5 h-1.5 rounded-full ${
+                    health?.status === 'ok' ? 'bg-emerald-500' : 'bg-rose-500'
+                  }`}
+                />
+                {health?.status === 'ok' ? 'Healthy' : 'Offline'}
               </span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-gray-500">RAG LLM:</span>
-              <span className={health?.llm_configured ? 'text-purple-400' : 'text-amber-400'}>
-                {health?.llm_configured ? 'API Connected' : 'Local Fallback'}
-              </span>
+            <div className="space-y-1 text-[11px]">
+              <div className="flex justify-between">
+                <span className="text-slate-500 dark:text-slate-400">Database</span>
+                <span className="font-mono text-slate-700 dark:text-slate-300 uppercase">
+                  {health?.database_dialect || '—'}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500 dark:text-slate-400">Vector Index</span>
+                <span
+                  className={
+                    health?.faiss_status === 'indexed_and_ready'
+                      ? 'text-emerald-600 dark:text-emerald-400 font-medium'
+                      : 'text-amber-600 dark:text-amber-400 font-medium'
+                  }
+                >
+                  {health?.faiss_status === 'indexed_and_ready' ? 'FAISS Ready' : 'Standby'}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500 dark:text-slate-400">AI Engine</span>
+                <span
+                  className={
+                    health?.llm_configured
+                      ? 'text-indigo-600 dark:text-indigo-400 font-medium'
+                      : 'text-slate-600 dark:text-slate-300 font-medium'
+                  }
+                >
+                  {health?.llm_configured ? health.llm_model : 'Local Hybrid'}
+                </span>
+              </div>
             </div>
           </div>
         </div>
-      </div>
-    </aside>
+      </aside>
+    </>
   );
 }

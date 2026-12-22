@@ -1,166 +1,177 @@
-import React from 'react';
-import { AlertOctagon, HelpCircle, ShieldAlert, BadgeAlert } from 'lucide-react';
+import React, { useState } from 'react';
+import { ShieldAlert, CheckCircle2, XCircle, Clock, Loader2 } from 'lucide-react';
+import { api, getApiError } from '../api/client';
+import { formatCurrency } from '../utils/format';
 
-export default function AnomaliesList({ anomalies }) {
-  
-  const getRiskDetails = (score) => {
-    if (score >= 0.75) {
-      return {
-        label: 'Critical Risk',
-        color: 'text-red-400 bg-red-500/10 border-red-500/25',
-        badge: 'bg-red-500'
-      };
-    } else if (score >= 0.45) {
-      return {
-        label: 'Elevated Risk',
-        color: 'text-amber-400 bg-amber-500/10 border-amber-500/25',
-        badge: 'bg-amber-500'
-      };
-    } else {
-      return {
-        label: 'Low Deviation',
-        color: 'text-blue-400 bg-blue-500/10 border-blue-500/25',
-        badge: 'bg-blue-500'
-      };
-    }
+export default function AnomaliesList({ anomalies, onReviewed, triggerToast }) {
+  const [filterStatus, setFilterStatus] = useState('all');
+  const [busyId, setBusyId] = useState(null);
+
+  const counts = {
+    all: anomalies.length,
+    pending: anomalies.filter((a) => (a.anomaly_status || 'pending') === 'pending').length,
+    confirmed: anomalies.filter((a) => a.anomaly_status === 'confirmed').length,
+    dismissed: anomalies.filter((a) => a.anomaly_status === 'dismissed').length,
   };
 
-  // Dynamically generate explanatory reason text for common synthetically injected anomalies
-  const getAnomalyReason = (tx) => {
-    const amt = Math.abs(tx.amount);
-    
-    if (tx.merchant.toLowerCase().includes('fine dining') || amt === 4500) {
-      return "Outsized transaction amount: Restaurant purchase of $4,500.00 greatly exceeds category median spend ($35.00).";
+  const filtered =
+    filterStatus === 'all'
+      ? anomalies
+      : anomalies.filter((a) => (a.anomaly_status || 'pending') === filterStatus);
+
+  const getRiskStyle = (score) => {
+    if (score >= 0.75) {
+      return { label: 'Critical', cls: 'bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300' };
     }
-    if (tx.merchant.toLowerCase().includes('best buy') || amt === 8200) {
-      return "Extreme purchase amount: Electronics purchase of $8,200.00 lies 3 standard deviations outside average shopping ticket.";
+    if (score >= 0.45) {
+      return { label: 'Elevated', cls: 'bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300' };
     }
-    if (tx.merchant.toLowerCase().includes('netflix') || amt === 999) {
-      return "Suspect recurring billing: Subscription transaction of $999.00 deviates from expected Netflix pricing tier ($15.00 - $23.00).";
+    return { label: 'Moderate', cls: 'bg-sky-100 dark:bg-sky-500/20 text-sky-700 dark:text-sky-300' };
+  };
+
+  const handleReview = async (tx, status) => {
+    setBusyId(tx.id);
+    try {
+      await api.patch(`/api/anomalies/${tx.id}/review`, { status });
+      triggerToast(`Marked ${tx.merchant} as ${status}.`);
+      onReviewed?.();
+    } catch (err) {
+      triggerToast(getApiError(err, 'Failed to update anomaly status.'), 'error');
+    } finally {
+      setBusyId(null);
     }
-    if (tx.merchant.toLowerCase().includes('apple store') || amt === 1200) {
-      return "High frequency threat: Multiple duplicate transactions of $1,200.00 processed at same merchant on same day.";
-    }
-    if (tx.merchant.toLowerCase().includes('rolex') || amt === 12000) {
-      return "Severe price outlier: Luxury shopping transaction of $12,000.00 triggers immediate high-net-worth audit threshold.";
-    }
-    
-    // Fallback reason based on features
-    if (amt > 2000) {
-      return `Amount deviation: Transaction of $${amt.toLocaleString()} is significantly larger than typical transactions in this category.`;
-    }
-    
-    return "Feature outlier: Combination of transaction amount, merchant density, and daily ledger frequency flagged by Isolation Forest.";
   };
 
   return (
-    <div className="space-y-8 animate-fadeIn">
+    <div className="space-y-6 animate-fadeIn">
       <div>
-        <h2 className="text-3xl font-extrabold tracking-tight text-white flex items-center gap-3">
-          <ShieldAlert className="text-red-500" />
-          <span>Isolation Forest Anomaly Logs</span>
+        <h2 className="text-2xl sm:text-3xl font-display font-extrabold text-slate-900 dark:text-white flex items-center gap-3">
+          <ShieldAlert className="text-rose-500" size={28} />
+          Anomaly Review Queue
         </h2>
-        <p className="text-gray-400 mt-1">
-          Unsupervised Isolation Forest model (contamination=0.02) analyzing amount spikes, daily transaction frequency, and category vectors.
+        <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+          Per-user Isolation Forest (contamination = 2%) with dynamic statistical explanations and human-in-the-loop review.
         </p>
       </div>
 
-      {/* Stats row */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div className="glass-card p-6 rounded-2xl flex items-center justify-between">
-          <div>
-            <span className="text-sm font-semibold text-gray-500 uppercase tracking-wider">Flagged Anomalies</span>
-            <h3 className="text-3xl font-bold text-red-500 mt-1">{anomalies.length}</h3>
-          </div>
-          <div className="bg-red-500/10 p-3.5 rounded-xl border border-red-500/20 text-red-400">
-            <AlertOctagon size={24} />
-          </div>
-        </div>
-
-        <div className="glass-card p-6 rounded-2xl flex items-center justify-between">
-          <div>
-            <span className="text-sm font-semibold text-gray-500 uppercase tracking-wider">Model Target Contamination</span>
-            <h3 className="text-3xl font-bold text-white mt-1">2.0%</h3>
-          </div>
-          <div className="bg-blue-500/10 p-3.5 rounded-xl border border-blue-500/20 text-blue-400">
-            <HelpCircle size={24} />
-          </div>
-        </div>
-
-        <div className="glass-card p-6 rounded-2xl flex items-center justify-between">
-          <div>
-            <span className="text-sm font-semibold text-gray-500 uppercase tracking-wider">Avg Anomaly Score</span>
-            <h3 className="text-3xl font-bold text-white mt-1">
-              {anomalies.length > 0 
-                ? (anomalies.reduce((sum, item) => sum + item.anomaly_score, 0) / anomalies.length).toFixed(2)
-                : "0.00"
-              }
-            </h3>
-          </div>
-          <div className="bg-purple-500/10 p-3.5 rounded-xl border border-purple-500/20 text-purple-400">
-            <BadgeAlert size={24} />
-          </div>
-        </div>
+      {/* KPI cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {[
+          { label: 'Pending Review', val: counts.pending, color: 'text-amber-600 dark:text-amber-400', icon: Clock },
+          { label: 'Confirmed Alerts', val: counts.confirmed, color: 'text-rose-600 dark:text-rose-400', icon: ShieldAlert },
+          { label: 'Dismissed (Safe)', val: counts.dismissed, color: 'text-emerald-600 dark:text-emerald-400', icon: CheckCircle2 },
+          { label: 'Total Flagged', val: counts.all, color: 'text-slate-900 dark:text-white', icon: ShieldAlert },
+        ].map((card) => {
+          const Icon = card.icon;
+          return (
+            <div key={card.label} className="surface-card p-5 flex items-center justify-between">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">{card.label}</p>
+                <p className={`text-2xl font-display font-bold tabular mt-1 ${card.color}`}>{card.val}</p>
+              </div>
+              <Icon size={20} className="text-slate-300 dark:text-slate-600" />
+            </div>
+          );
+        })}
       </div>
 
-      {/* Anomalies Table */}
-      <div className="glass-card p-6 rounded-2xl">
-        <div className="flex items-center justify-between mb-6">
-          <h4 className="text-lg font-semibold text-white">Flagged Transactions</h4>
-          <span className="text-xs text-gray-400 italic">Sorted by anomaly severity descending</span>
-        </div>
+      {/* Filter Tabs */}
+      <div className="inline-flex items-center p-1 rounded-xl bg-slate-200/70 dark:bg-slate-800/80">
+        {[
+          { id: 'all', label: `All (${counts.all})` },
+          { id: 'pending', label: `Pending (${counts.pending})` },
+          { id: 'confirmed', label: `Confirmed (${counts.confirmed})` },
+          { id: 'dismissed', label: `Dismissed (${counts.dismissed})` },
+        ].map((t) => (
+          <button
+            key={t.id}
+            onClick={() => setFilterStatus(t.id)}
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition ${
+              filterStatus === t.id
+                ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
+                : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
 
-        {anomalies.length > 0 ? (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left">
-              <thead>
-                <tr className="border-b border-darkBorder text-gray-500 text-xs font-semibold uppercase tracking-wider pb-3">
-                  <th className="pb-3">Date</th>
-                  <th className="pb-3">Transaction ID</th>
-                  <th className="pb-3">Merchant</th>
-                  <th className="pb-3">Category</th>
-                  <th className="pb-3">System Flag Explanation</th>
-                  <th className="pb-3 text-right">Amount</th>
-                  <th className="pb-3 text-right">Risk Score</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-darkBorder text-sm">
-                {anomalies.map((tx) => {
-                  const risk = getRiskDetails(tx.anomaly_score);
-                  return (
-                    <tr key={tx.id} className="hover:bg-gray-800/10 transition-colors">
-                      <td className="py-4 text-gray-400 whitespace-nowrap">{tx.date}</td>
-                      <td className="py-4 font-mono text-xs text-gray-400 whitespace-nowrap">{tx.transaction_id}</td>
-                      <td className="py-4 font-semibold text-gray-200 whitespace-nowrap">{tx.merchant}</td>
-                      <td className="py-4">
-                        <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-800 border border-darkBorder text-gray-300">
-                          {tx.category}
-                        </span>
-                      </td>
-                      <td className="py-4 text-gray-400 max-w-sm pr-6 leading-relaxed">
-                        {getAnomalyReason(tx)}
-                      </td>
-                      <td className="py-4 text-right font-bold text-red-400 whitespace-nowrap">
-                        -${Math.abs(tx.amount).toFixed(2)}
-                      </td>
-                      <td className="py-4 text-right whitespace-nowrap">
-                        <div className="flex items-center justify-end gap-2">
-                          <span className={`px-2 py-0.5 rounded text-xs font-bold border ${risk.color}`}>
-                            {risk.label}
-                          </span>
-                          <span className="font-mono text-xs text-gray-300">({tx.anomaly_score.toFixed(2)})</span>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+      {/* List */}
+      <div className="space-y-3">
+        {filtered.length === 0 ? (
+          <div className="surface-card p-12 text-center text-sm text-slate-400">
+            No flagged transactions in this view.
           </div>
         ) : (
-          <div className="py-12 text-center text-gray-500">
-            No transaction records are currently flagged as anomalous. Isolation Forest has cleared the current statement ledger.
-          </div>
+          filtered.map((tx) => {
+            const risk = getRiskStyle(tx.anomaly_score);
+            const status = tx.anomaly_status || 'pending';
+            const busy = busyId === tx.id;
+            return (
+              <div key={tx.id} className="surface-card p-5 flex flex-col lg:flex-row lg:items-center gap-4 justify-between">
+                <div className="space-y-1.5 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-display font-bold text-base text-slate-900 dark:text-white">
+                      {tx.merchant}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                      {tx.category}
+                    </span>
+                    <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${risk.cls}`}>
+                      {risk.label} · {tx.anomaly_score.toFixed(2)}
+                    </span>
+                    <span className="text-xs font-mono text-slate-400">{tx.date}</span>
+                  </div>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                    {tx.anomaly_reason ||
+                      'Statistical outlier flagged across amount, daily volume, and merchant frequency.'}
+                  </p>
+                  {tx.description && (
+                    <p className="text-[11px] text-slate-400 italic">Memo: {tx.description}</p>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3 lg:shrink-0">
+                  <span className="text-lg font-mono font-bold tabular text-rose-600 dark:text-rose-400 mr-2">
+                    {formatCurrency(tx.amount)}
+                  </span>
+
+                  {status !== 'confirmed' && (
+                    <button
+                      disabled={busy}
+                      onClick={() => handleReview(tx, 'confirmed')}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-500/25 border border-rose-200 dark:border-rose-500/30 transition"
+                    >
+                      {busy ? <Loader2 size={13} className="animate-spin" /> : <ShieldAlert size={13} />}
+                      Confirm
+                    </button>
+                  )}
+                  {status !== 'dismissed' && (
+                    <button
+                      disabled={busy}
+                      onClick={() => handleReview(tx, 'dismissed')}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 border border-emerald-200 dark:border-emerald-500/30 transition"
+                    >
+                      {busy ? <Loader2 size={13} className="animate-spin" /> : <XCircle size={13} />}
+                      Dismiss
+                    </button>
+                  )}
+                  {status !== 'pending' && (
+                    <span
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold uppercase tracking-wider ${
+                        status === 'confirmed'
+                          ? 'bg-rose-600 text-white'
+                          : 'bg-emerald-600 text-white'
+                      }`}
+                    >
+                      {status}
+                    </span>
+                  )}
+                </div>
+              </div>
+            );
+          })
         )}
       </div>
     </div>
