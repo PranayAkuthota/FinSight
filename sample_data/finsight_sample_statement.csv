@@ -1,0 +1,36 @@
+date,transaction_id,merchant,category,amount,balance,description
+2026-10-01,TXN-IMP-1001,FinSight Corp,Salary,4200.00,12700.00,Biweekly payroll direct deposit
+2026-10-03,TXN-IMP-1002,Whole Foods,Groceries,-118.45,12581.55,Weekly organic groceries
+2026-10-04,TXN-IMP-1003,Starbucks,Restaurants,-6.85,12574.70,Morning coffee
+2026-10-05,TXN-IMP-1004,Apex Properties,Rent,-1850.00,10724.70,Monthly apartment rent
+2026-10-06,TXN-IMP-1005,Netflix,Subscriptions,-15.99,10708.71,Monthly Netflix plan
+2026-10-07,TXN-IMP-1006,Spotify,Subscriptions,-11.99,10696.72,Monthly Spotify Duo
+2026-10-08,TXN-IMP-1007,Trader Joe's,Groceries,-84.20,10612.52,Pantry restock
+2026-10-10,TXN-IMP-1008,Uber,Travel,-28.40,10584.12,Airport commute
+2026-10-11,TXN-IMP-1009,Chipotle,Restaurants,-16.75,10567.37,Lunch bowl
+2026-10-12,TXN-IMP-1010,Comcast,Utilities,-84.50,10482.87,Home fiber internet
+2026-10-15,TXN-IMP-1011,FinSight Corp,Salary,4200.00,14682.87,Biweekly payroll direct deposit
+2026-10-16,TXN-IMP-1012,CVS Pharmacy,Medical,-34.90,14647.97,Prescription refill
+2026-10-18,TXN-IMP-1013,Amazon,Shopping,-79.99,14567.98,Household essentials
+2026-10-20,TXN-IMP-1014,Rolex Boutique,Shopping,-9450.00,5117.98,Luxury watch outlier purchase
+2026-10-22,TXN-IMP-1015,Shell Gas,Travel,-52.10,5065.88,Fuel refill
+2026-10-24,TXN-IMP-1016,Olive Garden,Restaurants,-68.50,4997.38,Dinner with friends
+2026-10-26,TXN-IMP-1017,Apple Store,Shopping,-1299.00,3698.38,iPad Pro charge
+2026-10-26,TXN-IMP-1018,Apple Store,Shopping,-1299.00,2399.38,Possible duplicate iPad Pro charge
+2026-11-01,TXN-IMP-1019,FinSight Corp,Salary,4200.00,6599.38,Biweekly payroll direct deposit
+2026-11-03,TXN-IMP-1020,Safeway,Groceries,-96.30,6503.08,Weekly groceries
+2026-11-05,TXN-IMP-1021,Apex Properties,Rent,-1850.00,4653.08,Monthly apartment rent
+2026-11-06,TXN-IMP-1022,Netflix,Subscriptions,-799.00,3854.08,Unexpected annual enterprise charge
+2026-11-07,TXN-IMP-1023,Spotify,Subscriptions,-11.99,3842.09,Monthly Spotify Duo
+2026-11-12,TXN-IMP-1024,Comcast,Utilities,-84.50,3757.59,Home fiber internet
+2026-11-15,TXN-IMP-1025,FinSight Corp,Salary,4200.00,7957.59,Biweekly payroll direct deposit
+2026-11-18,TXN-IMP-1026,Delta Air,Travel,-412.60,7544.99,Round-trip flight booking
+2026-11-22,TXN-IMP-1027,Whole Foods,Groceries,-104.15,7440.84,Thanksgiving groceries
+2026-11-26,TXN-IMP-1028,PG&E,Utilities,-118.20,7322.64,Monthly electricity bill
+2026-12-01,TXN-IMP-1029,FinSight Corp,Salary,4200.00,11522.64,Biweekly payroll direct deposit
+2026-12-05,TXN-IMP-1030,Apex Properties,Rent,-1850.00,9672.64,Monthly apartment rent
+2026-12-06,TXN-IMP-1031,Netflix,Subscriptions,-15.99,9656.65,Monthly Netflix plan
+2026-12-07,TXN-IMP-1032,Spotify,Subscriptions,-11.99,9644.66,Monthly Spotify Duo
+2026-12-12,TXN-IMP-1033,Comcast,Utilities,-84.50,9560.16,Home fiber internet
+2026-12-15,TXN-IMP-1034,FinSight Corp,Salary,4200.00,13760.16,Biweekly payroll direct deposit
+2026-12-18,TXN-IMP-1035,Trader Joe's,Groceries,-91.40,13668.76,Weekly groceries

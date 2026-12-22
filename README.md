@@ -1,5 +1,12 @@
 # FinSight AI — Multi-Tenant Financial Intelligence Platform
 
+[![Live Demo](https://img.shields.io/badge/Live_Demo-finsight--f.vercel.app-18181B?style=flat-square)](https://finsight-f.vercel.app)
+[![API Docs](https://img.shields.io/badge/API_Docs-Render_FastAPI-059669?style=flat-square)](https://finsight-bw9k.onrender.com/docs)
+
+- **Live App:** [https://finsight-f.vercel.app](https://finsight-f.vercel.app) *(click **Explore sample workspace** for instant access)*
+- **API & Swagger Docs:** [https://finsight-bw9k.onrender.com/docs](https://finsight-bw9k.onrender.com/docs)
+- **Production Stack:** Vercel (React + Vite) · Render (FastAPI + Docker) · Managed PostgreSQL · FAISS · Gemini 2.5 Flash
+
 FinSight AI is a full-stack personal & small-business financial intelligence application built with **FastAPI**, **SQLAlchemy** (PostgreSQL with automatic local SQLite fallback), **scikit-learn (`IsolationForest`)**, **FAISS + LangChain Hybrid RAG**, and **React 18** (Vite + Tailwind CSS + Recharts).
 
 ---
