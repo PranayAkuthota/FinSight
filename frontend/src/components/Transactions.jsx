@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { api, getApiError } from '../api/client';
 import { formatCurrency } from '../utils/format';
+import { MerchantAvatar } from './BrandMark';
 
 const EMPTY_FORM = {
   date: new Date().toISOString().slice(0, 10),
@@ -60,19 +61,14 @@ export default function Transactions({ meta, onDataChanged, triggerToast }) {
     const timer = setTimeout(() => {
       setDebouncedSearch(search);
       setPage(1);
-    }, 280);
+    }, 260);
     return () => clearTimeout(timer);
   }, [search]);
 
   const loadTransactions = useCallback(async () => {
     setLoading(true);
     try {
-      const params = {
-        page,
-        page_size: 20,
-        sort_by: sortBy,
-        sort_dir: sortDir,
-      };
+      const params = { page, page_size: 20, sort_by: sortBy, sort_dir: sortDir };
       if (debouncedSearch) params.search = debouncedSearch;
       if (category) params.category = category;
       if (txType) params.tx_type = txType;
@@ -95,9 +91,8 @@ export default function Transactions({ meta, onDataChanged, triggerToast }) {
   }, [loadTransactions]);
 
   const toggleSort = (col) => {
-    if (sortBy === col) {
-      setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
-    } else {
+    if (sortBy === col) setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
+    else {
       setSortBy(col);
       setSortDir(col === 'merchant' || col === 'category' ? 'asc' : 'desc');
     }
@@ -126,7 +121,7 @@ export default function Transactions({ meta, onDataChanged, triggerToast }) {
     e.preventDefault();
     const numericAmount = Number(form.amount);
     if (!Number.isFinite(numericAmount) || numericAmount === 0) {
-      triggerToast('Enter a valid non-zero amount (use negative for expenses).', 'error');
+      triggerToast('Enter a valid non-zero amount.', 'error');
       return;
     }
     setSaving(true);
@@ -140,10 +135,10 @@ export default function Transactions({ meta, onDataChanged, triggerToast }) {
       };
       if (editingTx) {
         await api.patch(`/api/transactions/${editingTx.id}`, payload);
-        triggerToast('Transaction updated and anomaly model refreshed.');
+        triggerToast('Transaction updated.');
       } else {
         await api.post('/api/transactions', payload);
-        triggerToast('Transaction added and scored by ML detector.');
+        triggerToast('Transaction added.');
       }
       setModalOpen(false);
       await loadTransactions();
@@ -186,7 +181,7 @@ export default function Transactions({ meta, onDataChanged, triggerToast }) {
       link.click();
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
-      triggerToast('CSV export downloaded.');
+      triggerToast('Export downloaded.');
     } catch (err) {
       triggerToast(getApiError(err, 'Failed to export CSV.'), 'error');
     } finally {
@@ -207,42 +202,40 @@ export default function Transactions({ meta, onDataChanged, triggerToast }) {
   const hasFilters = Boolean(search || category || txType || dateFrom || dateTo);
 
   return (
-    <div className="space-y-6 animate-fadeIn">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div className="space-y-5 animate-fadeIn">
+      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
         <div>
-          <h2 className="text-2xl sm:text-3xl font-display font-extrabold text-slate-900 dark:text-white">
-            Transactions Ledger
-          </h2>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-            Server-side search, filtering, sorting, full CRUD, and formula-safe CSV export.
+          <h1 className="text-[22px] font-semibold text-zinc-900 dark:text-white">Transactions</h1>
+          <p className="text-[13px] text-zinc-500 dark:text-zinc-400 mt-0.5 tabular">
+            {total.toLocaleString()} entries
+            {meta?.min_date && meta?.max_date ? ` · ${meta.min_date} to ${meta.max_date}` : ''}
           </p>
         </div>
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2">
           <button onClick={handleExport} disabled={exporting || total === 0} className="btn-secondary">
-            {exporting ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />}
+            {exporting ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
             Export CSV
           </button>
           <button onClick={openAdd} className="btn-primary">
-            <Plus size={16} />
-            Add Transaction
+            <Plus size={14} />
+            Add entry
           </button>
         </div>
       </div>
 
-      {/* Filters Toolbar */}
-      <div className="surface-card p-4 space-y-3">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+      {/* Filters */}
+      <div className="flex flex-col gap-2.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
           <div className="relative lg:col-span-2">
-            <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search merchant, description, ID..."
+              placeholder="Search merchant, memo, or ID..."
               className="input-field pl-9"
             />
           </div>
-
           <select
             value={category}
             onChange={(e) => {
@@ -251,14 +244,13 @@ export default function Transactions({ meta, onDataChanged, triggerToast }) {
             }}
             className="input-field"
           >
-            <option value="">All Categories</option>
+            <option value="">All categories</option>
             {categories.map((cat) => (
               <option key={cat} value={cat}>
                 {cat}
               </option>
             ))}
           </select>
-
           <select
             value={txType}
             onChange={(e) => {
@@ -267,13 +259,12 @@ export default function Transactions({ meta, onDataChanged, triggerToast }) {
             }}
             className="input-field"
           >
-            <option value="">All Types</option>
-            <option value="expense">Expenses Only</option>
-            <option value="income">Income Only</option>
-            <option value="anomaly">Anomalies Only</option>
+            <option value="">All types</option>
+            <option value="expense">Outflow</option>
+            <option value="income">Inflow</option>
+            <option value="anomaly">Flagged</option>
           </select>
-
-          <div className="flex items-center gap-2">
+          <div className="flex gap-2">
             <input
               type="date"
               value={dateFrom}
@@ -281,7 +272,7 @@ export default function Transactions({ meta, onDataChanged, triggerToast }) {
                 setDateFrom(e.target.value);
                 setPage(1);
               }}
-              className="input-field text-xs px-2.5"
+              className="input-field text-[12px] px-2.5"
               title="From date"
             />
             <input
@@ -291,126 +282,119 @@ export default function Transactions({ meta, onDataChanged, triggerToast }) {
                 setDateTo(e.target.value);
                 setPage(1);
               }}
-              className="input-field text-xs px-2.5"
+              className="input-field text-[12px] px-2.5"
               title="To date"
             />
           </div>
         </div>
-
-        <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-          <span className="tabular">
-            Showing <strong className="text-slate-800 dark:text-slate-200">{items.length}</strong> of{' '}
-            <strong className="text-slate-800 dark:text-slate-200">{total.toLocaleString()}</strong> matching records
-          </span>
-          {hasFilters && (
-            <button onClick={resetFilters} className="text-indigo-600 dark:text-indigo-400 font-semibold hover:underline">
-              Clear all filters
-            </button>
-          )}
-        </div>
+        {hasFilters && (
+          <button
+            onClick={resetFilters}
+            className="self-start text-[12px] font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-white underline underline-offset-4"
+          >
+            Clear filters
+          </button>
+        )}
       </div>
 
       {/* Table */}
       <div className="surface-card overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left min-w-[820px]">
-            <thead className="bg-slate-50/70 dark:bg-slate-950/40 border-b border-slate-200/70 dark:border-slate-800">
+          <table className="w-full text-left min-w-[780px]">
+            <thead className="bg-zinc-50/60 dark:bg-zinc-950/30 border-b border-zinc-200/80 dark:border-zinc-800">
               <tr>
                 {[
-                  { id: 'date', label: 'Date' },
                   { id: 'merchant', label: 'Merchant' },
                   { id: 'category', label: 'Category' },
+                  { id: 'date', label: 'Date' },
                 ].map((col) => (
                   <th key={col.id} className="table-header-cell">
                     <button
                       onClick={() => toggleSort(col.id)}
-                      className="inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-white transition"
+                      className="inline-flex items-center gap-1 hover:text-zinc-900 dark:hover:text-zinc-100 transition"
                     >
                       {col.label}
-                      <ArrowUpDown size={12} className={sortBy === col.id ? 'text-indigo-500' : 'opacity-40'} />
+                      <ArrowUpDown size={11} className={sortBy === col.id ? 'text-zinc-900 dark:text-zinc-100' : 'opacity-40'} />
                     </button>
                   </th>
                 ))}
-                <th className="table-header-cell">Description</th>
+                <th className="table-header-cell">Memo</th>
                 <th className="table-header-cell text-right">
                   <button
                     onClick={() => toggleSort('amount')}
-                    className="inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-white transition"
+                    className="inline-flex items-center gap-1 hover:text-zinc-900 dark:hover:text-zinc-100 transition"
                   >
                     Amount
-                    <ArrowUpDown size={12} className={sortBy === 'amount' ? 'text-indigo-500' : 'opacity-40'} />
+                    <ArrowUpDown size={11} className={sortBy === 'amount' ? 'text-zinc-900 dark:text-zinc-100' : 'opacity-40'} />
                   </button>
                 </th>
                 <th className="table-header-cell text-right">Balance</th>
-                <th className="table-header-cell text-right">Actions</th>
+                <th className="table-header-cell text-right w-20" />
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
+            <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/80 text-[13px]">
               {loading ? (
                 <tr>
-                  <td colSpan="7" className="py-14 text-center text-slate-400">
-                    <Loader2 size={20} className="animate-spin inline mr-2" />
+                  <td colSpan="7" className="py-14 text-center text-zinc-400">
+                    <Loader2 size={16} className="animate-spin inline mr-2" />
                     Loading ledger...
                   </td>
                 </tr>
               ) : items.length === 0 ? (
                 <tr>
-                  <td colSpan="7" className="py-14 text-center text-slate-400">
-                    No transactions match your current filters.
+                  <td colSpan="7" className="py-14 text-center text-zinc-400">
+                    No matching transactions found.
                   </td>
                 </tr>
               ) : (
                 items.map((tx) => (
-                  <tr key={tx.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
-                    <td className="px-4 py-3 font-mono text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">
-                      {tx.date}
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-2">
-                        <span className="font-semibold text-slate-900 dark:text-slate-100">{tx.merchant}</span>
-                        {tx.is_anomaly && (
-                          <span className="px-1.5 py-0.5 text-[10px] font-bold rounded bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300">
-                            ML
-                          </span>
-                        )}
+                  <tr key={tx.id} className="hover:bg-zinc-50/70 dark:hover:bg-zinc-800/30 transition-colors group">
+                    <td className="px-4 py-2.5">
+                      <div className="flex items-center gap-2.5">
+                        <MerchantAvatar name={tx.merchant} />
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-medium text-zinc-900 dark:text-zinc-100">{tx.merchant}</span>
+                            {tx.is_anomaly && (
+                              <span className="px-1.5 py-0.5 text-[10px] font-medium rounded bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300">
+                                Flagged
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-[10px] font-mono text-zinc-400">{tx.transaction_id}</p>
+                        </div>
                       </div>
-                      <span className="text-[10px] font-mono text-slate-400">{tx.transaction_id}</span>
                     </td>
-                    <td className="px-4 py-3">
-                      <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                        {tx.category}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-slate-500 dark:text-slate-400 max-w-xs truncate text-xs">
+                    <td className="px-4 py-2.5 text-zinc-600 dark:text-zinc-300">{tx.category}</td>
+                    <td className="px-4 py-2.5 font-mono text-[12px] text-zinc-500 whitespace-nowrap">{tx.date}</td>
+                    <td className="px-4 py-2.5 text-[12px] text-zinc-400 max-w-[200px] truncate">
                       {tx.description || '—'}
                     </td>
                     <td
-                      className={`px-4 py-3 text-right font-mono font-semibold tabular whitespace-nowrap ${
-                        tx.amount > 0
-                          ? 'text-emerald-600 dark:text-emerald-400'
-                          : 'text-slate-900 dark:text-slate-100'
+                      className={`px-4 py-2.5 text-right font-mono tabular font-medium whitespace-nowrap ${
+                        tx.amount > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-zinc-900 dark:text-zinc-100'
                       }`}
                     >
                       {formatCurrency(tx.amount, { showSign: true })}
                     </td>
-                    <td className="px-4 py-3 text-right font-mono text-xs text-slate-500 dark:text-slate-400 tabular whitespace-nowrap">
+                    <td className="px-4 py-2.5 text-right font-mono text-[12px] text-zinc-400 tabular whitespace-nowrap">
                       {formatCurrency(tx.balance)}
                     </td>
-                    <td className="px-4 py-3 text-right whitespace-nowrap">
-                      <div className="inline-flex items-center gap-1">
+                    <td className="px-4 py-2.5 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center gap-0.5 opacity-60 group-hover:opacity-100 transition">
                         <button
                           onClick={() => openEdit(tx)}
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-500/10 transition"
+                          className="p-1.5 rounded-md text-zinc-500 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800"
                           title="Edit"
                         >
-                          <Pencil size={14} />
+                          <Pencil size={13} />
                         </button>
                         <button
                           onClick={() => handleDelete(tx)}
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition"
+                          className="p-1.5 rounded-md text-zinc-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10"
                           title="Delete"
                         >
-                          <Trash2 size={14} />
+                          <Trash2 size={13} />
                         </button>
                       </div>
                     </td>
@@ -421,120 +405,69 @@ export default function Transactions({ meta, onDataChanged, triggerToast }) {
           </table>
         </div>
 
-        {/* Pagination */}
-        <div className="px-4 py-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+        <div className="px-4 py-2.5 border-t border-zinc-100 dark:border-zinc-800/80 flex items-center justify-between text-[12px] text-zinc-500">
           <span className="tabular">
-            Page <strong className="text-slate-800 dark:text-slate-200">{page}</strong> of{' '}
-            <strong className="text-slate-800 dark:text-slate-200">{totalPages}</strong>
+            Page <strong className="text-zinc-900 dark:text-zinc-100">{page}</strong> of {totalPages}
           </span>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-              disabled={page <= 1}
-              className="btn-secondary px-2.5 py-1.5"
-            >
-              <ChevronLeft size={15} />
+          <div className="flex items-center gap-1.5">
+            <button onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page <= 1} className="btn-secondary p-1.5">
+              <ChevronLeft size={14} />
             </button>
             <button
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
               disabled={page >= totalPages}
-              className="btn-secondary px-2.5 py-1.5"
+              className="btn-secondary p-1.5"
             >
-              <ChevronRight size={15} />
+              <ChevronRight size={14} />
             </button>
           </div>
         </div>
       </div>
 
-      {/* Add / Edit Modal */}
+      {/* Add/Edit Modal */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
-          <div className="surface-card w-full max-w-md p-6 space-y-5 shadow-elevated animate-fadeIn">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-950/45 backdrop-blur-[2px]">
+          <div className="surface-card w-full max-w-md p-6 space-y-4 shadow-xl animate-fadeIn">
             <div className="flex items-center justify-between">
-              <h3 className="font-display font-bold text-lg text-slate-900 dark:text-white">
-                {editingTx ? 'Edit Transaction' : 'Add Transaction'}
+              <h3 className="font-semibold text-[16px] text-zinc-900 dark:text-white">
+                {editingTx ? 'Edit transaction' : 'New transaction'}
               </h3>
-              <button
-                onClick={() => setModalOpen(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
-              >
-                <X size={18} />
+              <button onClick={() => setModalOpen(false)} className="p-1 rounded-md text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200">
+                <X size={16} />
               </button>
             </div>
-
-            <form onSubmit={handleSave} className="space-y-4">
+            <form onSubmit={handleSave} className="space-y-3.5">
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">Date</label>
-                  <input
-                    type="date"
-                    required
-                    value={form.date}
-                    onChange={(e) => setForm({ ...form, date: e.target.value })}
-                    className="input-field"
-                  />
+                  <label className="text-[12px] font-medium text-zinc-600 dark:text-zinc-400">Date</label>
+                  <input type="date" required value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} className="input-field" />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                    Amount (+ income, - expense)
-                  </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    required
-                    value={form.amount}
-                    onChange={(e) => setForm({ ...form, amount: e.target.value })}
-                    placeholder="-45.00"
-                    className="input-field font-mono"
-                  />
+                  <label className="text-[12px] font-medium text-zinc-600 dark:text-zinc-400">Amount (- for spend)</label>
+                  <input type="number" step="0.01" required value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} placeholder="-45.00" className="input-field font-mono" />
                 </div>
               </div>
-
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">Merchant</label>
-                <input
-                  type="text"
-                  required
-                  value={form.merchant}
-                  onChange={(e) => setForm({ ...form, merchant: e.target.value })}
-                  placeholder="Whole Foods"
-                  className="input-field"
-                />
+                <label className="text-[12px] font-medium text-zinc-600 dark:text-zinc-400">Merchant</label>
+                <input type="text" required value={form.merchant} onChange={(e) => setForm({ ...form, merchant: e.target.value })} placeholder="Whole Foods" className="input-field" />
               </div>
-
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">Category</label>
-                <select
-                  value={form.category}
-                  onChange={(e) => setForm({ ...form, category: e.target.value })}
-                  className="input-field"
-                >
+                <label className="text-[12px] font-medium text-zinc-600 dark:text-zinc-400">Category</label>
+                <select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className="input-field">
                   {categories.map((cat) => (
-                    <option key={cat} value={cat}>
-                      {cat}
-                    </option>
+                    <option key={cat} value={cat}>{cat}</option>
                   ))}
                 </select>
               </div>
-
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">Description</label>
-                <input
-                  type="text"
-                  value={form.description}
-                  onChange={(e) => setForm({ ...form, description: e.target.value })}
-                  placeholder="Optional memo..."
-                  className="input-field"
-                />
+                <label className="text-[12px] font-medium text-zinc-600 dark:text-zinc-400">Memo</label>
+                <input type="text" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Optional note" className="input-field" />
               </div>
-
-              <div className="flex justify-end gap-2.5 pt-2">
-                <button type="button" onClick={() => setModalOpen(false)} className="btn-secondary">
-                  Cancel
-                </button>
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setModalOpen(false)} className="btn-secondary">Cancel</button>
                 <button type="submit" disabled={saving} className="btn-primary">
-                  {saving && <Loader2 size={14} className="animate-spin" />}
-                  {editingTx ? 'Save Changes' : 'Add Transaction'}
+                  {saving && <Loader2 size={13} className="animate-spin" />}
+                  {editingTx ? 'Save' : 'Create'}
                 </button>
               </div>
             </form>
@@ -544,4 +477,3 @@ export default function Transactions({ meta, onDataChanged, triggerToast }) {
     </div>
   );
 }
-

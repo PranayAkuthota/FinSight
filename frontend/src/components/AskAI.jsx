@@ -1,29 +1,20 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Sparkles, Send, ChevronDown, ChevronUp, Database, Cpu } from 'lucide-react';
+import { ArrowUp, ChevronDown, ChevronUp } from 'lucide-react';
 import { api, getApiError } from '../api/client';
 import { formatCurrency } from '../utils/format';
 
 const SUGGESTIONS = [
-  'Give me my cash flow summary',
+  'Cash flow summary',
   'Am I over budget anywhere?',
-  'What are my recurring subscriptions?',
-  'Show suspicious anomalies',
-  'What was my highest expense?',
-  'Who are my top merchants?',
+  'Recurring subscriptions',
+  'Flagged anomalies',
+  'Highest expense',
+  'Top merchants',
 ];
 
 export default function AskAI({ health, triggerToast }) {
   const [question, setQuestion] = useState('');
-  const [messages, setMessages] = useState([
-    {
-      sender: 'ai',
-      text: 'Hi! I am your **FinSight AI Copilot**. I combine exact SQL/Python financial aggregations with semantic **FAISS vector retrieval** so every answer stays grounded in your real ledger.',
-      sources: [],
-      computedMetrics: [],
-      engine: health?.llm_configured ? health.llm_model : 'local-hybrid-engine',
-      confidence: 1.0,
-    },
-  ]);
+  const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(false);
   const [expandedSources, setExpandedSources] = useState({});
   const endRef = useRef(null);
@@ -54,16 +45,10 @@ export default function AskAI({ health, triggerToast }) {
         },
       ]);
     } catch (err) {
-      triggerToast(getApiError(err, 'Failed to query AI copilot.'), 'error');
+      triggerToast(getApiError(err, 'Could not analyze your question.'), 'error');
       setMessages((prev) => [
         ...prev,
-        {
-          sender: 'ai',
-          text: 'Sorry, I ran into an issue analyzing your ledger. Please try again.',
-          sources: [],
-          computedMetrics: [],
-          isError: true,
-        },
+        { sender: 'ai', text: 'Something went wrong while querying your ledger. Please try again.', isError: true },
       ]);
     } finally {
       setLoading(false);
@@ -73,7 +58,7 @@ export default function AskAI({ health, triggerToast }) {
   const renderBoldText = (text) =>
     text.split('**').map((part, idx) =>
       idx % 2 === 1 ? (
-        <strong key={idx} className="font-semibold text-indigo-700 dark:text-indigo-300">
+        <strong key={idx} className="font-semibold text-zinc-900 dark:text-white">
           {part}
         </strong>
       ) : (
@@ -82,146 +67,126 @@ export default function AskAI({ health, triggerToast }) {
     );
 
   return (
-    <div className="flex flex-col h-[calc(100vh-8.5rem)] max-w-4xl mx-auto animate-fadeIn">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4 shrink-0">
+    <div className="flex flex-col h-[calc(100vh-7.25rem)] max-w-3xl mx-auto animate-fadeIn">
+      <div className="flex items-end justify-between gap-4 mb-4 shrink-0">
         <div>
-          <h2 className="text-2xl sm:text-3xl font-display font-extrabold text-slate-900 dark:text-white flex items-center gap-2.5">
-            <Sparkles className="text-indigo-500" size={26} />
-            Ask AI Copilot
-          </h2>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
-            Hybrid SQL aggregations + FAISS semantic search with cited ledger evidence.
+          <h1 className="text-[22px] font-semibold text-zinc-900 dark:text-white">Assistant</h1>
+          <p className="text-[13px] text-zinc-500 dark:text-zinc-400">
+            Grounded answers from your transactions, budgets, and flagged charges
           </p>
         </div>
-        <span className="self-start inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-500/30">
-          <Cpu size={13} />
-          {health?.llm_configured ? `LLM: ${health.llm_model}` : 'Local Hybrid Engine'}
+        <span className="text-[11px] font-mono text-zinc-400 px-2 py-1 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shrink-0">
+          {health?.llm_configured ? health.llm_model : 'local engine'}
         </span>
       </div>
 
-      {/* Chat card */}
-      <div className="flex-1 min-h-0 surface-card flex flex-col overflow-hidden mb-3">
-        <div className="flex-1 overflow-y-auto p-5 space-y-5">
-          {messages.map((msg, idx) => (
+      {/* Conversation */}
+      <div className="flex-1 min-h-0 overflow-y-auto space-y-5 pb-4 pr-1">
+        {messages.length === 0 ? (
+          <div className="h-full flex flex-col items-center justify-center text-center py-10 space-y-5">
+            <div className="space-y-1.5">
+              <p className="text-[15px] font-medium text-zinc-900 dark:text-zinc-100">
+                What would you like to check?
+              </p>
+              <p className="text-[13px] text-zinc-500 dark:text-zinc-400 max-w-sm">
+                Ask about monthly totals, specific categories, budget status, recurring charges, or anomalies.
+              </p>
+            </div>
+            <div className="flex flex-wrap justify-center gap-2 max-w-lg">
+              {SUGGESTIONS.map((s) => (
+                <button
+                  key={s}
+                  onClick={() => sendMessage(s)}
+                  className="px-3 py-1.5 rounded-lg text-[12px] font-medium bg-white dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-300 hover:border-zinc-400 dark:hover:border-zinc-600 hover:text-zinc-900 dark:hover:text-white transition"
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : (
+          messages.map((msg, idx) => (
             <div key={idx} className={`flex flex-col ${msg.sender === 'user' ? 'items-end' : 'items-start'}`}>
               <div
-                className={`max-w-[88%] sm:max-w-[80%] rounded-2xl px-4 py-3.5 text-sm leading-relaxed ${
+                className={`max-w-[85%] rounded-xl px-4 py-3 text-[13px] leading-relaxed ${
                   msg.sender === 'user'
-                    ? 'bg-indigo-600 text-white rounded-br-sm shadow-sm'
+                    ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950 font-medium'
                     : msg.isError
-                      ? 'bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 rounded-bl-sm'
-                      : 'bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700 text-slate-800 dark:text-slate-100 rounded-bl-sm'
+                      ? 'bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300'
+                      : 'surface-card text-zinc-700 dark:text-zinc-200'
                 }`}
               >
                 <div className="whitespace-pre-line">{msg.sender === 'user' ? msg.text : renderBoldText(msg.text)}</div>
 
-                {msg.sender === 'ai' && !msg.isError && (msg.computedMetrics?.length > 0 || msg.sources?.length > 0) && (
-                  <div className="mt-3 pt-3 border-t border-slate-200/70 dark:border-slate-700/70 space-y-2">
-                    {msg.computedMetrics?.length > 0 && (
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <Database size={12} className="text-slate-400 mr-0.5" />
-                        {msg.computedMetrics.map((m) => (
-                          <span
-                            key={m}
-                            className="px-2 py-0.5 rounded-md text-[10px] font-medium bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400"
-                          >
-                            {m}
-                          </span>
-                        ))}
-                      </div>
-                    )}
+                {msg.sender === 'ai' && !msg.isError && msg.sources?.length > 0 && (
+                  <div className="mt-3 pt-2.5 border-t border-zinc-100 dark:border-zinc-800 space-y-2">
+                    <button
+                      onClick={() => setExpandedSources((p) => ({ ...p, [idx]: !p[idx] }))}
+                      className="text-[11px] font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-white inline-flex items-center gap-1"
+                    >
+                      {msg.sources.length} referenced transactions
+                      {expandedSources[idx] ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+                    </button>
 
-                    {msg.sources?.length > 0 && (
-                      <div>
-                        <button
-                          onClick={() => setExpandedSources((prev) => ({ ...prev, [idx]: !prev[idx] }))}
-                          className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1"
-                        >
-                          {expandedSources[idx] ? 'Hide' : 'View'} {msg.sources.length} Cited Sources
-                          {msg.confidence < 1 && ` · ${Math.round(msg.confidence * 100)}% match`}
-                          {expandedSources[idx] ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-                        </button>
-
-                        {expandedSources[idx] && (
-                          <div className="mt-2 max-h-44 overflow-y-auto rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 divide-y divide-slate-100 dark:divide-slate-800 text-xs">
-                            {msg.sources.map((src) => (
-                              <div key={`${src.transaction_id}-${src.date}`} className="px-3 py-2 flex justify-between gap-3">
-                                <div>
-                                  <p className="font-semibold text-slate-800 dark:text-slate-100">
-                                    {src.merchant} <span className="font-normal text-slate-400">({src.date})</span>
-                                  </p>
-                                  <p className="text-[10px] text-slate-400">{src.description || src.category}</p>
-                                </div>
-                                <span
-                                  className={`font-mono font-semibold tabular shrink-0 ${
-                                    src.amount > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-700 dark:text-slate-200'
-                                  }`}
-                                >
-                                  {formatCurrency(src.amount, { showSign: true })}
-                                </span>
-                              </div>
-                            ))}
+                    {expandedSources[idx] && (
+                      <div className="max-h-40 overflow-y-auto rounded-lg border border-zinc-100 dark:border-zinc-800 divide-y divide-zinc-100 dark:divide-zinc-800 text-[12px]">
+                        {msg.sources.map((src) => (
+                          <div key={`${src.transaction_id}-${src.date}`} className="px-3 py-1.5 flex justify-between gap-3">
+                            <span className="text-zinc-700 dark:text-zinc-300 truncate">
+                              {src.merchant} <span className="text-zinc-400 font-mono text-[11px]">{src.date}</span>
+                            </span>
+                            <span
+                              className={`font-mono tabular shrink-0 ${
+                                src.amount > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-zinc-500'
+                              }`}
+                            >
+                              {formatCurrency(src.amount, { showSign: true })}
+                            </span>
                           </div>
-                        )}
+                        ))}
                       </div>
                     )}
                   </div>
                 )}
               </div>
             </div>
-          ))}
+          ))
+        )}
 
-          {loading && (
-            <div className="flex items-start">
-              <div className="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl rounded-bl-sm px-4 py-3 flex items-center gap-3">
-                <div className="flex gap-1">
-                  <span className="w-2 h-2 rounded-full bg-indigo-500 animate-bounce" />
-                  <span className="w-2 h-2 rounded-full bg-indigo-500 animate-bounce" style={{ animationDelay: '120ms' }} />
-                  <span className="w-2 h-2 rounded-full bg-indigo-500 animate-bounce" style={{ animationDelay: '240ms' }} />
-                </div>
-                <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                  Running SQL aggregations & FAISS search...
-                </span>
-              </div>
-            </div>
-          )}
-          <div ref={endRef} />
-        </div>
+        {loading && (
+          <div className="surface-card inline-flex items-center gap-2 px-3.5 py-2.5 text-[12px] text-zinc-400">
+            <span className="w-1.5 h-1.5 rounded-full bg-zinc-400 animate-pulse" />
+            Checking ledger...
+          </div>
+        )}
+        <div ref={endRef} />
+      </div>
 
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            sendMessage();
-          }}
-          className="p-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40 flex gap-2.5"
+      {/* Composer */}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          sendMessage();
+        }}
+        className="surface-card p-1.5 flex items-center gap-2 shrink-0"
+      >
+        <input
+          type="text"
+          value={question}
+          onChange={(e) => setQuestion(e.target.value)}
+          placeholder="Ask a question about your finances..."
+          disabled={loading}
+          className="flex-1 bg-transparent px-3 py-2 text-[13px] text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none"
+        />
+        <button
+          type="submit"
+          disabled={loading || !question.trim()}
+          className="w-8 h-8 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950 flex items-center justify-center hover:bg-zinc-700 dark:hover:bg-white transition disabled:opacity-30 shrink-0"
+          aria-label="Send"
         >
-          <input
-            type="text"
-            value={question}
-            onChange={(e) => setQuestion(e.target.value)}
-            placeholder="Ask about cash flow, budgets, subscriptions, anomalies, or any category..."
-            disabled={loading}
-            className="input-field"
-          />
-          <button type="submit" disabled={loading || !question.trim()} className="btn-primary px-4 shrink-0">
-            <Send size={16} />
-          </button>
-        </form>
-      </div>
-
-      {/* Prompt chips */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1 shrink-0">
-        {SUGGESTIONS.map((s) => (
-          <button
-            key={s}
-            onClick={() => sendMessage(s)}
-            disabled={loading}
-            className="px-3 py-1.5 rounded-xl text-xs font-medium bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:border-indigo-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition whitespace-nowrap"
-          >
-            {s}
-          </button>
-        ))}
-      </div>
+          <ArrowUp size={15} />
+        </button>
+      </form>
     </div>
   );
 }

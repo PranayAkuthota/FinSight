@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Bell, LogOut, Menu, Moon, RefreshCw, Sun, ShieldAlert } from 'lucide-react';
+import { Bell, LogOut, Menu, Moon, RefreshCw, Search, Sun, AlertCircle } from 'lucide-react';
 import { api, getApiError, setUnauthorizedHandler, TOKEN_KEY, USER_KEY } from './api/client';
 import { formatCurrency, getInitials } from './utils/format';
 
@@ -12,6 +12,16 @@ import Budgets from './components/Budgets';
 import AnomaliesList from './components/AnomaliesList';
 import AskAI from './components/AskAI';
 import UploadCSV from './components/UploadCSV';
+
+const VIEW_LABELS = {
+  dashboard: 'Overview',
+  transactions: 'Transactions',
+  analytics: 'Analytics',
+  budgets: 'Budgets',
+  anomalies: 'Review Queue',
+  chat: 'Assistant',
+  upload: 'Import CSV',
+};
 
 export default function App() {
   const [darkMode, setDarkMode] = useState(() => localStorage.getItem('finsight_theme') === 'dark');
@@ -57,7 +67,7 @@ export default function App() {
 
   useEffect(() => {
     if (!toast) return undefined;
-    const t = setTimeout(() => setToast(null), 4000);
+    const t = setTimeout(() => setToast(null), 3500);
     return () => clearTimeout(t);
   }, [toast]);
 
@@ -100,7 +110,7 @@ export default function App() {
         const [healthRes, analyticsRes, txRes, metaRes, anomRes, budgetRes] = await Promise.all([
           api.get('/api/health'),
           api.get('/api/analytics', { params: { timeframe: tf } }),
-          api.get('/api/transactions', { params: { page: 1, page_size: 8 } }),
+          api.get('/api/transactions', { params: { page: 1, page_size: 7 } }),
           api.get('/api/transactions/meta'),
           api.get('/api/anomalies'),
           api.get('/api/budgets', { params: bm ? { month: bm } : {} }),
@@ -159,7 +169,7 @@ export default function App() {
     setToken(authData.access_token);
     setUser(authData.user);
     setActiveTab('dashboard');
-    triggerToast(`Welcome, ${authData.user.full_name}!`);
+    triggerToast(`Signed in as ${authData.user.full_name}`);
   };
 
   const pendingAnomalies = anomalies.filter((a) => (a.anomaly_status || 'pending') === 'pending');
@@ -180,6 +190,7 @@ export default function App() {
       case 'dashboard':
         return (
           <OverviewDashboard
+            user={user}
             data={analyticsData}
             recentTransactions={recentTransactions}
             budgets={budgets}
@@ -223,18 +234,17 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
-      {/* Toast */}
+    <div className="min-h-screen bg-[#FAFAFA] dark:bg-[#0A0A0B] text-zinc-900 dark:text-zinc-100">
       {toast && (
         <div className="fixed bottom-5 right-5 z-50 animate-fadeIn">
           <div
-            className={`px-4 py-3 rounded-xl shadow-elevated border text-xs font-semibold flex items-center gap-2.5 ${
+            className={`px-3.5 py-2.5 rounded-lg border text-[12px] font-medium shadow-lg flex items-center gap-2 ${
               toast.type === 'error'
                 ? 'bg-rose-600 text-white border-rose-500'
-                : 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 border-slate-800 dark:border-slate-200'
+                : 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950 border-zinc-800 dark:border-zinc-200'
             }`}
           >
-            <span className={`w-2 h-2 rounded-full ${toast.type === 'error' ? 'bg-rose-200' : 'bg-emerald-400'}`} />
+            <span className={`w-1.5 h-1.5 rounded-full ${toast.type === 'error' ? 'bg-rose-200' : 'bg-emerald-400'}`} />
             {toast.message}
           </div>
         </div>
@@ -249,79 +259,88 @@ export default function App() {
         onCloseMobile={() => setMobileMenuOpen(false)}
       />
 
-      <div className="lg:pl-64 flex flex-col min-h-screen">
-        {/* Top bar */}
-        <header className="sticky top-0 z-20 h-16 px-4 sm:px-8 border-b border-slate-200 dark:border-slate-800 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md flex items-center justify-between">
-          <div className="flex items-center gap-3">
+      <div className="lg:pl-[236px] flex flex-col min-h-screen">
+        {/* Clean flat header */}
+        <header className="sticky top-0 z-20 h-14 px-4 sm:px-7 border-b border-zinc-200/80 dark:border-zinc-800/80 bg-[#FAFAFA]/85 dark:bg-[#0A0A0B]/85 backdrop-blur-md flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
             <button
               onClick={() => setMobileMenuOpen(true)}
-              className="lg:hidden p-2 rounded-xl border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300"
+              className="lg:hidden p-1.5 rounded-lg text-zinc-500 hover:bg-zinc-200/60 dark:hover:bg-zinc-800"
               aria-label="Open menu"
             >
-              <Menu size={18} />
+              <Menu size={17} />
             </button>
-            <div className="flex items-center gap-2">
-              <span className="hidden sm:inline text-xs text-slate-400 font-medium">Workspace</span>
+            <div className="flex items-center gap-2 text-[13px] min-w-0">
+              <span className="font-medium text-zinc-900 dark:text-zinc-100 truncate">
+                {VIEW_LABELS[activeTab]}
+              </span>
               {user.is_demo && (
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300">
-                  Demo Mode
+                <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-zinc-200/80 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400">
+                  Demo
                 </span>
               )}
             </div>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex items-center gap-1.5">
+            {activeTab !== 'chat' && (
+              <button
+                onClick={() => setActiveTab('chat')}
+                className="hidden md:flex items-center gap-2 w-56 px-2.5 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-[12px] text-zinc-400 hover:border-zinc-300 dark:hover:border-zinc-700 transition mr-1"
+              >
+                <Search size={13} />
+                <span className="truncate">Ask about spending...</span>
+              </button>
+            )}
+
             <button
               onClick={() => fetchWorkspace()}
               disabled={loadingData}
-              className="p-2 rounded-xl border border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition"
-              title="Sync workspace"
+              className="p-2 rounded-lg text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-200/60 dark:hover:bg-zinc-800 transition"
+              title="Refresh data"
             >
-              <RefreshCw size={16} className={loadingData ? 'animate-spin' : ''} />
+              <RefreshCw size={15} className={loadingData ? 'animate-spin' : ''} />
             </button>
 
             <button
               onClick={() => setDarkMode((d) => !d)}
-              className="p-2 rounded-xl border border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition"
+              className="p-2 rounded-lg text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-200/60 dark:hover:bg-zinc-800 transition"
               title="Toggle theme"
             >
-              {darkMode ? <Sun size={16} /> : <Moon size={16} />}
+              {darkMode ? <Sun size={15} /> : <Moon size={15} />}
             </button>
 
-            {/* Real Alerts Popover */}
             <div className="relative">
               <button
                 onClick={() => setAlertsOpen((o) => !o)}
-                className="p-2 rounded-xl border border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition relative"
-                title="Pending anomalies"
+                className="p-2 rounded-lg text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-200/60 dark:hover:bg-zinc-800 transition relative"
+                title="Pending reviews"
               >
-                <Bell size={16} />
+                <Bell size={15} />
                 {pendingAnomalies.length > 0 && (
-                  <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center">
-                    {pendingAnomalies.length}
-                  </span>
+                  <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-rose-500" />
                 )}
               </button>
 
               {alertsOpen && (
-                <div className="absolute right-0 mt-2 w-80 surface-card shadow-elevated overflow-hidden z-50">
-                  <div className="px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
-                    <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                      Pending Anomalies ({pendingAnomalies.length})
+                <div className="absolute right-0 mt-1.5 w-80 surface-card shadow-lg overflow-hidden z-50">
+                  <div className="px-3.5 py-2.5 border-b border-zinc-100 dark:border-zinc-800 flex items-center justify-between">
+                    <span className="text-[11px] font-semibold text-zinc-700 dark:text-zinc-200">
+                      Needs review ({pendingAnomalies.length})
                     </span>
                     <button
                       onClick={() => {
                         setAlertsOpen(false);
                         setActiveTab('anomalies');
                       }}
-                      className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
+                      className="text-[11px] font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-white"
                     >
-                      Review all
+                      View all
                     </button>
                   </div>
-                  <div className="max-h-72 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
+                  <div className="max-h-64 overflow-y-auto divide-y divide-zinc-100 dark:divide-zinc-800">
                     {pendingAnomalies.length === 0 ? (
-                      <p className="p-4 text-xs text-slate-400 text-center">No pending anomalies. You are all caught up!</p>
+                      <p className="p-4 text-[12px] text-zinc-400 text-center">No flagged items.</p>
                     ) : (
                       pendingAnomalies.slice(0, 5).map((a) => (
                         <button
@@ -330,14 +349,14 @@ export default function App() {
                             setAlertsOpen(false);
                             setActiveTab('anomalies');
                           }}
-                          className="w-full text-left px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition flex items-start gap-2.5"
+                          className="w-full text-left px-3.5 py-2.5 hover:bg-zinc-50 dark:hover:bg-zinc-800/50 transition flex items-start gap-2.5"
                         >
-                          <ShieldAlert size={15} className="text-rose-500 shrink-0 mt-0.5" />
+                          <AlertCircle size={14} className="text-rose-500 shrink-0 mt-0.5" />
                           <div className="min-w-0 flex-1">
-                            <p className="text-xs font-semibold text-slate-900 dark:text-white truncate">
+                            <p className="text-[12px] font-medium text-zinc-900 dark:text-zinc-100 truncate">
                               {a.merchant} · {formatCurrency(a.amount)}
                             </p>
-                            <p className="text-[11px] text-slate-400 truncate">{a.anomaly_reason || a.date}</p>
+                            <p className="text-[11px] text-zinc-400 truncate">{a.anomaly_reason || a.date}</p>
                           </div>
                         </button>
                       ))
@@ -347,29 +366,27 @@ export default function App() {
               )}
             </div>
 
-            <span className="h-6 w-px bg-slate-200 dark:bg-slate-800 mx-0.5 hidden sm:block" />
+            <span className="h-4 w-px bg-zinc-200 dark:bg-zinc-800 mx-1 hidden sm:block" />
 
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-full bg-indigo-600 text-white text-xs font-bold flex items-center justify-center shrink-0">
+            <div className="flex items-center gap-2">
+              <span className="w-7 h-7 rounded-full bg-zinc-200 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 text-[11px] font-semibold flex items-center justify-center shrink-0">
                 {getInitials(user.full_name)}
-              </div>
-              <div className="hidden md:block leading-tight">
-                <p className="text-xs font-semibold text-slate-900 dark:text-white">{user.full_name}</p>
-                <p className="text-[10px] text-slate-400 truncate max-w-[140px]">{user.email}</p>
-              </div>
+              </span>
+              <span className="hidden xl:inline text-[12px] font-medium text-zinc-700 dark:text-zinc-300">
+                {user.full_name}
+              </span>
               <button
                 onClick={handleLogout}
-                className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition"
+                className="p-2 rounded-lg text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-200/60 dark:hover:bg-zinc-800 transition"
                 title="Sign out"
               >
-                <LogOut size={16} />
+                <LogOut size={15} />
               </button>
             </div>
           </div>
         </header>
 
-        {/* Main Content */}
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1400px] w-full mx-auto">
+        <main className="flex-1 px-4 sm:px-7 py-6 max-w-[1280px] w-full mx-auto">
           {renderView()}
         </main>
       </div>

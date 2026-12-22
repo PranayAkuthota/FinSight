@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { UploadCloud, FileSpreadsheet, Download, Loader2, CheckCircle2, X } from 'lucide-react';
+import { Upload, FileSpreadsheet, Download, Loader2, CheckCircle2, X } from 'lucide-react';
 import { api, getApiError } from '../api/client';
 
 const REQUIRED_HEADERS = ['date', 'transaction_id', 'merchant', 'category', 'amount', 'balance'];
@@ -36,13 +36,6 @@ export default function UploadCSV({ onUploadSuccess, triggerToast }) {
     inspectCsv(selected);
   };
 
-  const handleDrop = (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setDragActive(false);
-    handleSelect(e.dataTransfer.files?.[0]);
-  };
-
   const clearFile = () => {
     setFile(null);
     setPreviewHeaders([]);
@@ -58,11 +51,11 @@ export default function UploadCSV({ onUploadSuccess, triggerToast }) {
     try {
       const res = await api.post('/api/upload', formData);
       setResult(res.data);
-      triggerToast(res.data.message || 'CSV imported successfully!');
+      triggerToast(res.data.message || 'Statement imported.');
       clearFile();
       onUploadSuccess?.();
     } catch (err) {
-      triggerToast(getApiError(err, 'CSV upload failed.'), 'error');
+      triggerToast(getApiError(err, 'Import failed.'), 'error');
     } finally {
       setUploading(false);
     }
@@ -75,7 +68,7 @@ export default function UploadCSV({ onUploadSuccess, triggerToast }) {
       ['2026-07-02', 'TXN-DEMO-9002', 'AWS Cloud', 'Utilities', '-350.00', '4605.00', 'Monthly server billing'],
       ['2026-07-03', 'TXN-DEMO-9003', 'FinSight Corp', 'Salary', '5200.00', '9805.00', 'Payroll deposit'],
       ['2026-07-04', 'TXN-DEMO-9004', 'Rolex Boutique', 'Shopping', '-12000.00', '-2195.00', 'High-value watch outlier'],
-      ['2026-07-04', 'TXN-DEMO-9005', 'Trader Joe’s', 'Groceries', '-112.40', '-2307.40', 'Weekly groceries'],
+      ['2026-07-04', 'TXN-DEMO-9005', 'Trader Joes', 'Groceries', '-112.40', '-2307.40', 'Weekly groceries'],
     ]
       .map((r) => r.join(','))
       .join('\n');
@@ -97,23 +90,20 @@ export default function UploadCSV({ onUploadSuccess, triggerToast }) {
     : [];
 
   return (
-    <div className="max-w-3xl mx-auto space-y-6 animate-fadeIn">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+    <div className="max-w-2xl mx-auto space-y-6 animate-fadeIn">
+      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
         <div>
-          <h2 className="text-2xl sm:text-3xl font-display font-extrabold text-slate-900 dark:text-white">
-            Import CSV Statement
-          </h2>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-            Preview rows, validate schema, deduplicate IDs, and retrain ML + FAISS automatically.
+          <h1 className="text-[22px] font-semibold text-zinc-900 dark:text-white">Import CSV</h1>
+          <p className="text-[13px] text-zinc-500 dark:text-zinc-400 mt-0.5">
+            Upload a bank statement to sync new entries and detect duplicates
           </p>
         </div>
         <button onClick={downloadTemplate} className="btn-secondary self-start">
-          <Download size={15} />
+          <Download size={14} />
           Sample CSV
         </button>
       </div>
 
-      {/* Dropzone */}
       <div className="surface-card p-6 space-y-5">
         <div
           onDragEnter={(e) => {
@@ -125,13 +115,17 @@ export default function UploadCSV({ onUploadSuccess, triggerToast }) {
             setDragActive(true);
           }}
           onDragLeave={() => setDragActive(false)}
-          onDrop={handleDrop}
-          className={`border-2 border-dashed rounded-2xl p-10 text-center transition ${
+          onDrop={(e) => {
+            e.preventDefault();
+            setDragActive(false);
+            handleSelect(e.dataTransfer.files?.[0]);
+          }}
+          className={`border border-dashed rounded-xl p-10 text-center transition ${
             dragActive
-              ? 'border-indigo-500 bg-indigo-50/50 dark:bg-indigo-500/10'
+              ? 'border-zinc-900 dark:border-zinc-200 bg-zinc-50 dark:bg-zinc-900'
               : file
                 ? 'border-emerald-400 bg-emerald-50/30 dark:bg-emerald-500/5'
-                : 'border-slate-300 dark:border-slate-700 hover:border-indigo-400'
+                : 'border-zinc-300 dark:border-zinc-700 hover:border-zinc-400 dark:hover:border-zinc-600'
           }`}
         >
           <input
@@ -143,70 +137,53 @@ export default function UploadCSV({ onUploadSuccess, triggerToast }) {
           />
 
           {file ? (
-            <div className="flex flex-col items-center gap-3">
-              <div className="p-3.5 rounded-2xl bg-emerald-100 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400">
-                <FileSpreadsheet size={28} />
-              </div>
-              <div>
-                <p className="font-semibold text-slate-900 dark:text-white">{file.name}</p>
-                <p className="text-xs text-slate-400 font-mono">{(file.size / 1024).toFixed(1)} KB</p>
-              </div>
-              <button onClick={clearFile} className="btn-secondary text-xs py-1.5 px-3">
-                <X size={13} />
-                Remove file
+            <div className="flex flex-col items-center gap-2.5">
+              <FileSpreadsheet size={24} className="text-emerald-600 dark:text-emerald-400" />
+              <p className="text-[13px] font-medium text-zinc-900 dark:text-white">{file.name}</p>
+              <p className="text-[11px] font-mono text-zinc-400">{(file.size / 1024).toFixed(1)} KB</p>
+              <button onClick={clearFile} className="btn-secondary text-[12px] py-1 px-2.5 mt-1">
+                <X size={12} /> Remove
               </button>
             </div>
           ) : (
-            <label htmlFor="csv-upload-input" className="cursor-pointer flex flex-col items-center gap-3">
-              <div className="p-3.5 rounded-2xl bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400">
-                <UploadCloud size={28} />
-              </div>
-              <div className="space-y-1">
-                <p className="text-sm font-medium text-slate-700 dark:text-slate-200">
-                  <span className="text-indigo-600 dark:text-indigo-400 font-semibold hover:underline">
-                    Click to browse
-                  </span>{' '}
-                  or drag & drop a bank statement CSV
-                </p>
-                <p className="text-xs text-slate-400">
-                  Required columns: {REQUIRED_HEADERS.join(', ')} (max 5 MB, UTF-8)
-                </p>
-              </div>
+            <label htmlFor="csv-upload-input" className="cursor-pointer flex flex-col items-center gap-2.5">
+              <Upload size={22} className="text-zinc-400" />
+              <p className="text-[13px] text-zinc-600 dark:text-zinc-300">
+                <span className="font-medium text-zinc-900 dark:text-white underline underline-offset-4">
+                  Choose a file
+                </span>{' '}
+                or drag it here
+              </p>
+              <p className="text-[11px] text-zinc-400 font-mono">
+                {REQUIRED_HEADERS.join(', ')} · max 5 MB
+              </p>
             </label>
           )}
         </div>
 
-        {/* Missing headers warning */}
         {missingHeaders.length > 0 && (
-          <div className="p-3 rounded-xl text-xs font-medium bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300">
-            Missing required column(s): <strong>{missingHeaders.join(', ')}</strong>
+          <div className="p-3 rounded-lg text-[12px] bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300">
+            Missing columns: <strong>{missingHeaders.join(', ')}</strong>
           </div>
         )}
 
-        {/* Live preview */}
         {previewRows.length > 0 && (
           <div className="space-y-2">
-            <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-              Preview (First {previewRows.length} rows)
-            </p>
-            <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800">
+            <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-400">Preview</p>
+            <div className="overflow-x-auto rounded-lg border border-zinc-200 dark:border-zinc-800">
+              <table className="w-full text-left text-[11px] font-mono">
+                <thead className="bg-zinc-50 dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800">
                   <tr>
                     {previewHeaders.map((h, i) => (
-                      <th key={i} className="px-3 py-2 font-semibold text-slate-500 dark:text-slate-400 whitespace-nowrap">
-                        {h}
-                      </th>
+                      <th key={i} className="px-3 py-2 font-medium text-zinc-500 whitespace-nowrap">{h}</th>
                     ))}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
                   {previewRows.map((row, rIdx) => (
                     <tr key={rIdx}>
                       {row.map((cell, cIdx) => (
-                        <td key={cIdx} className="px-3 py-2 text-slate-700 dark:text-slate-300 whitespace-nowrap font-mono">
-                          {cell}
-                        </td>
+                        <td key={cIdx} className="px-3 py-1.5 text-zinc-700 dark:text-zinc-300 whitespace-nowrap">{cell}</td>
                       ))}
                     </tr>
                   ))}
@@ -217,30 +194,24 @@ export default function UploadCSV({ onUploadSuccess, triggerToast }) {
         )}
 
         {file && (
-          <button
-            onClick={handleUpload}
-            disabled={uploading || missingHeaders.length > 0}
-            className="btn-primary w-full py-3"
-          >
+          <button onClick={handleUpload} disabled={uploading || missingHeaders.length > 0} className="btn-primary w-full py-2.5">
             {uploading ? (
               <>
-                <Loader2 size={16} className="animate-spin" />
-                Importing & Retraining ML Model...
+                <Loader2 size={14} className="animate-spin" />
+                Importing...
               </>
             ) : (
-              'Import Statement & Run Detection'
+              'Import statement'
             )}
           </button>
         )}
 
         {result && (
-          <div className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 flex items-start gap-3 text-sm text-emerald-800 dark:text-emerald-200">
-            <CheckCircle2 size={18} className="shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-400" />
+          <div className="p-3.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 flex items-start gap-2.5 text-[12px] text-emerald-800 dark:text-emerald-200">
+            <CheckCircle2 size={15} className="shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-400" />
             <div>
-              <p className="font-semibold">{result.message}</p>
-              <p className="text-xs opacity-80 mt-0.5">
-                {result.anomalies_flagged ?? 0} total anomalies flagged after retraining. FAISS vector index is updating in the background.
-              </p>
+              <p className="font-medium">{result.message}</p>
+              <p className="opacity-75 mt-0.5">{result.anomalies_flagged ?? 0} total items flagged after refresh.</p>
             </div>
           </div>
         )}

@@ -34,14 +34,23 @@ export function getInitials(name = '') {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
+// Restrained, editorial financial palette (no neon/AI-rainbow colors)
 export const CHART_COLORS = [
-  '#4F46E5', // indigo
-  '#0EA5E9', // sky
-  '#10B981', // emerald
-  '#F59E0B', // amber
-  '#8B5CF6', // violet
-  '#F43F5E', // rose
-  '#06B6D4', // cyan
-  '#64748B', // slate
+  '#18181B', // zinc-900
+  '#059669', // emerald-600
+  '#52525B', // zinc-600
+  '#0284C7', // sky-600
+  '#D97706', // amber-600
+  '#71717A', // zinc-500
+  '#A1A1AA', // zinc-400
+  '#3F3F46', // zinc-700
 ];
 
+export const TOOLTIP_STYLE = {
+  backgroundColor: '#18181B',
+  border: '1px solid #27272A',
+  borderRadius: '8px',
+  color: '#FAFAFA',
+  fontSize: '12px',
+  boxShadow: '0 8px 24px -6px rgba(0,0,0,0.3)',
+};
